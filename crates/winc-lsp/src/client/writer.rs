@@ -1,5 +1,6 @@
 //! 发送协议消息并管理进程。阻塞读取标准错误并按需等待时限，使阻塞写入不会妨碍关闭进程。
 
+mod cangjie;
 mod interactive;
 
 use std::fmt::Write as _;
@@ -44,7 +45,6 @@ pub(super) fn process(
 ) -> io::Result<()> {
     let uri = file_uri(&root).ok_or_else(|| io::Error::other("Invalid language server root"))?;
     let folder = folder(&root, &uri);
-    let initialize = initialize(&uri, &folder);
     if lock(&shared.state).stopping {
         return Ok(());
     }
@@ -52,6 +52,13 @@ pub(super) fn process(
     if lock(&shared.state).stopping {
         return Ok(());
     }
+    let cangjie = cangjie::is_server(&command);
+    let options = if cangjie {
+        cangjie::initialization_options(&root, &command)?
+    } else {
+        None
+    };
+    let initialize = initialize(&uri, &folder, !cangjie, options.as_deref());
     let mut process = Process::spawn(command.current_dir(&root))?;
     lock(&shared.state).pid = Some(process.0.id());
     let stdin = process
@@ -657,20 +664,32 @@ fn folder(root: &Path, uri: &str) -> String {
 }
 
 /// 构造初始化请求，声明客户端支持的位置编码、工作区请求和文档功能。
-pub(super) fn initialize(uri: &str, folder: &str) -> String {
+pub(super) fn initialize(
+    uri: &str,
+    folder: &str,
+    diagnostic_versions: bool,
+    options: Option<&str>,
+) -> String {
     let mut out = format!(
         r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{{"processId":{},"rootUri":"#,
         std::process::id()
     );
     json::string(&mut out, uri);
     let _ = write!(out, r#","workspaceFolders":[{folder}]"#);
+    if let Some(options) = options {
+        let _ = write!(out, r#","initializationOptions":{options}"#);
+    }
     out.push_str(concat!(
         r#","capabilities":{"general":{"positionEncodings":["utf-32","utf-16"]},"#,
         r#""workspace":{"workspaceFolders":true,"configuration":true,"applyEdit":true,"workspaceEdit":{"documentChanges":true},"#,
         r#""didChangeWatchedFiles":{"dynamicRegistration":true,"relativePatternSupport":true},"#,
         r#""semanticTokens":{"refreshSupport":true}},"#,
         r#""window":{"workDoneProgress":true},"#,
-        r#""textDocument":{"publishDiagnostics":{"versionSupport":true,"tagSupport":{"valueSet":[1,2]}},"#,
+        r#""textDocument":{"publishDiagnostics":{"versionSupport":"#,
+    ));
+    let _ = write!(out, "{diagnostic_versions}");
+    out.push_str(concat!(
+        r#","tagSupport":{"valueSet":[1,2]}},"#,
         r#""definition":{"linkSupport":true},"#,
         r#""documentSymbol":{"hierarchicalDocumentSymbolSupport":true},"#,
         r#""rename":{"prepareSupport":true},"documentHighlight":{},"#,

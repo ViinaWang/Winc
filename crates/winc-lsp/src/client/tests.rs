@@ -55,7 +55,7 @@ impl Fake {
         std::thread::spawn(move || {
             let result = writer::run(
                 client_out,
-                &writer::initialize("file:///work", FOLDER),
+                &writer::initialize("file:///work", FOLDER, true, None),
                 &input,
                 &shared,
             );
@@ -190,7 +190,7 @@ fn reader_validates_the_whole_frame_and_keeps_first_rpc_fields() {
 /// 初始化请求声明补全说明的两种格式、可延迟获取的字段，以及文档高亮。
 #[test]
 fn initialize_declares_completion_documentation_and_highlights() {
-    let message = writer::initialize("file:///work", FOLDER);
+    let message = writer::initialize("file:///work", FOLDER, true, None);
     let text = params(&message)
         .field("capabilities")
         .and_then(|caps| caps.field("textDocument"))
@@ -871,4 +871,14 @@ fn crashing_server_reports_exit_status_and_stderr() {
     assert!(ready);
     assert!(stopped.flatten().is_some());
     assert_eq!(client.stderr(), "crash-detail");
+}
+
+#[test]
+fn initialize_declares_unversioned_diagnostics_and_project_options() {
+    let message = writer::initialize("file:///work", FOLDER, false, Some(r#"{"multiModuleOption":{}}"#));
+    let params = params(&message);
+    assert_eq!(params.field("initializationOptions").unwrap().0, r#"{"multiModuleOption":{}}"#);
+    let diagnostics = params.field("capabilities").unwrap().field("textDocument").unwrap().field("publishDiagnostics").unwrap();
+    assert_eq!(diagnostics.field("versionSupport").unwrap().0, "false");
+    assert_eq!(diagnostics.field("tagSupport").unwrap().field("valueSet").unwrap().0, "[1,2]");
 }

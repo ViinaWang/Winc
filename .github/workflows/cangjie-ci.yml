@@ -14,7 +14,32 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  format-source:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: d1abca8f6761a14801f9f10b71fc1c09def8c0b0
+      - run: rustup toolchain install
+      - run: cargo fmt --all
+      - name: Commit formatting changes
+        id: source
+        run: |
+          git add -u
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'style: format Cangjie LSP initialization'
+            git push origin HEAD:refs/heads/feat/cangjie
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build-test:
+    needs: format-source
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +49,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
         with:
-          ref: 1f4428510030d0bc41cb62bcfe47f5862fe9522e
+          ref: ${{ needs.format-source.outputs.source }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - if: runner.os == 'Linux'
@@ -57,6 +82,7 @@ jobs:
           if-no-files-found: error
 
   linux-baseline:
+    needs: format-source
     strategy:
       fail-fast: false
       matrix:
@@ -87,11 +113,12 @@ jobs:
           if-no-files-found: error
 
   sdk-smoke:
+    needs: format-source
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 1f4428510030d0bc41cb62bcfe47f5862fe9522e
+          ref: ${{ needs.format-source.outputs.source }}
           path: winc
       - uses: actions/checkout@v7
         with:

@@ -85,7 +85,7 @@ fn wait_for<T>(client: &Client, wakes: &Receiver<()>, mut select: impl FnMut(Eve
 fn request(client: &mut Client, wakes: &Receiver<()>, uri: &str, request: Request) -> Response {
     let id = client.request(uri.to_owned(), 1, request, WAIT).unwrap();
     wait_for(client, wakes, |event| match event {
-        Event::Response { id: received, result, .. } if received == id => Some(result.unwrap()),
+        Event::Response { id: received, result, .. } if received == id => Some(result.unwrap_or_else(|error| panic!("{error:?}\n{}", client.stderr()))),
         _ => None,
     })
 }
@@ -119,6 +119,11 @@ fn real_lspserver_handles_winc_client_requests() {
     let language = winc_lsp::language_id("cangjie", &file);
     assert_eq!(language, "Cangjie");
     client.did_open(uri.clone(), language.to_owned(), 1, text.clone());
+    let diagnostics = wait_for(&client, &wakes, |event| match event {
+        Event::Diagnostics(diagnostics) if diagnostics.uri == uri => Some(diagnostics),
+        _ => None,
+    });
+    assert!(diagnostics.items.is_empty(), "{diagnostics:?}");
     let at = SOURCE[..SOURCE.rfind("add(1,2)").unwrap()].chars().count();
     let position = caps.encoding.position(&text, at + 1).unwrap();
     let result = request(&mut client, &wakes, &uri, Request::Definition(position));
