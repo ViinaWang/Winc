@@ -1,0 +1,63 @@
+name: Cangjie build and test
+
+on:
+  push:
+    branches: [ci/cangjie]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - run: cargo fmt --all
+      - run: cargo xtask syntax --bless
+      - run: cargo xtask syntax --check
+      - name: Export generated changes
+        run: |
+          git add crates/winc-syntax/src crates/winc-syntax/languages/tests
+          git add -u
+          git diff --cached --binary > generated.patch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: generated-patch
+          path: generated.patch
+
+  build-test:
+    needs: generate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: generated-patch
+      - shell: bash
+        run: |
+          if [ -s generated.patch ]; then git apply generated.patch; fi
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish fonts-dejavu-core fonts-noto-cjk
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winc-${{ matrix.os }}
+          path: |
+            target/release/winc
+            target/release/winc.exe
