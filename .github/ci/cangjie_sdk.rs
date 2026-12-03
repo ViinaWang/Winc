@@ -11,7 +11,7 @@ use winc_lsp::{Client, CompletionTrigger, DocumentChanges, Event, Request, Respo
 
 const WAIT: Duration = Duration::from_secs(60);
 
-const SOURCE: &str = "package demo\n\nfunc add(a: Int64, b: Int64): Int64 {\n    a + b\n}\n\nmain() {\n    let 文本 = \"😀\"; let result=add(1,2)\n    println(文本)\n    println(result)\n}\n";
+const SOURCE: &str = "package demo\n\nfunc add(a: Int64, b: Int64): Int64 {\n    a + b\n}\n\nmain() {\n    let 文本 = \"😀\"; let result=add(1,2)\n    println(文本)\n    println(result)\n    println(twice(result))\n}\n";
 
 fn project() -> PathBuf {
     PathBuf::from(std::env::var_os("CJ_SMOKE_PROJECT").unwrap())
@@ -95,6 +95,9 @@ fn real_lspserver_handles_winc_client_requests() {
     let root = project();
     let file = root.join("src/main.cj");
     std::fs::write(&file, SOURCE).unwrap();
+    let helper = root.join("src/helpers.cj");
+    std::fs::write(&helper, "package demo\n\nfunc twice(n: Int64): Int64 {\n    n * 2\n}\n").unwrap();
+    let helper_uri = winc_lsp::file_uri(&helper).unwrap();
     let build = std::process::Command::new("cjpm")
         .arg("build")
         .current_dir(&root)
@@ -133,26 +136,46 @@ fn real_lspserver_handles_winc_client_requests() {
     let completion = caps.encoding.position(&text, at + 2).unwrap();
     let result = request(&mut client, &wakes, &uri, Request::Completion { position: completion, trigger: CompletionTrigger::Invoked });
     assert!(matches!(result, Response::Completion(Some(ref completion)) if completion.items.iter().any(|item| item.label.contains("add"))), "{result:?}");
+    let cross = SOURCE[..SOURCE.rfind("twice(result)").unwrap()].chars().count();
+    let cross_position = caps.encoding.position(&text, cross + 1).unwrap();
+    let result = request(&mut client, &wakes, &uri, Request::Definition(cross_position));
+    assert!(matches!(result, Response::Definition(ref locations) if locations.iter().any(|location| location.uri == helper_uri && location.selection.start.line == 2)), "{result:?}");
     let start = caps.encoding.position(&text, at).unwrap();
     let end = caps.encoding.position(&text, at + 3).unwrap();
     client.did_change(uri.clone(), 2, DocumentChanges::Incremental(vec![winc_lsp::Change {
         range: winc_lsp::Range { start, end },
         text: "missingFunction".to_owned(),
     }]));
-    // The application requests semantic tokens after an edit. SDK 1.0.6
-    // marks the compilation cache stale on didChange; the query triggers analysis.
+    // As in the editor, request semantic tokens after each edit to refresh analysis.
+    check_analysis(&mut client, &wakes, &uri, 2, Some("missingFunction"));
+    let changed = Rope::from_str(&SOURCE.replace("add(1,2)", "missingFunction(1,2)"));
+    let repaired_end = caps.encoding.position(&changed, at + "missingFunction".len()).unwrap();
+    client.did_change(uri.clone(), 3, DocumentChanges::Incremental(vec![winc_lsp::Change {
+        range: winc_lsp::Range { start, end: repaired_end },
+        text: "add".to_owned(),
+    }]));
+    check_analysis(&mut client, &wakes, &uri, 3, None);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SOURCE);
+    client.did_close(uri);
+    client.shutdown();
+}
+
+fn check_analysis(client: &mut Client, wakes: &Receiver<()>, uri: &str, revision: u64, error: Option<&str>) {
     let semantic_id = client.request(
-        uri.clone(),
-        2,
+        uri.to_owned(),
+        revision,
         Request::Interactive(winc_lsp::InteractiveRequest::SemanticFull(None)),
         WAIT,
     ).unwrap();
     let mut diagnosed = false;
     let mut highlighted = false;
-    wait_for(&client, &wakes, |event| {
+    wait_for(client, wakes, |event| {
         match event {
             Event::Diagnostics(diagnostics) if diagnostics.uri == uri => {
-                diagnosed |= diagnostics.items.iter().any(|item| item.message.contains("missingFunction"));
+                diagnosed = match error {
+                    Some(message) => diagnostics.items.iter().any(|item| item.message.contains(message)),
+                    None => diagnostics.items.is_empty(),
+                };
             }
             Event::Response { id, result, .. } if id == semantic_id => {
                 let response = result.unwrap_or_else(|error| panic!("{error:?}\n{}", client.stderr()));
@@ -167,6 +190,4 @@ fn real_lspserver_handles_winc_client_requests() {
         }
         (diagnosed && highlighted).then_some(())
     });
-    client.did_close(uri);
-    client.shutdown();
 }

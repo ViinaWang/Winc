@@ -20,7 +20,8 @@ env:
 
 jobs:
   build-test:
-    if: github.event_name == 'workflow_dispatch' && inputs.full
+    needs: sdk-smoke
+    if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +101,8 @@ jobs:
           if-no-files-found: error
 
   linux-baseline:
-    if: github.event_name == 'workflow_dispatch' && inputs.full
+    needs: sdk-smoke
+    if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
     strategy:
       fail-fast: false
       matrix:
