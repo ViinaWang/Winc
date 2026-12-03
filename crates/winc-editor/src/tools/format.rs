@@ -1,4 +1,4 @@
-//! 格式化和修复：把文档通过标准输入交给外部工具，用工具的标准输出替换文档内容。
+//! 格式化和修复：把文档交给外部工具，以标准输入与标准输出或临时文件交换内容。
 //!
 //! 可用的工具见 [`tools::PRESETS`]。[`Plan`] 决定运行哪条命令（设置里写的命令优先，否则按
 //! 项目里的迹象自动选择），[`Formatter`] 在后台线程里运行该命令，[`Job`] 携带一次运行所需的
@@ -38,19 +38,22 @@ use tools::Detected;
 /// `ESLint` 的这个参数使它输出 JSON 报告而不是修好的全文。
 const ESLINT_DRY_RUN: &str = "--fix-dry-run";
 
-/// 文件型格式化工具的输入和输出路径，指向编辑器内容的临时副本。
+/// 文件型格式化工具的输入和输出路径：作为独立参数传入编辑器内容的临时副本。
 const FORMAT_FILE: &str = "{format-file}";
 
 /// 格式化期间保留临时副本，命令结束后删除。
 struct FormatFile(PathBuf);
 
 impl FormatFile {
-    /// 在原文件目录中创建副本，使工具仍能按项目配置格式化。
+    /// 在原文件目录中创建同扩展名的副本，保留文件类型及工具的相对路径语义。
     fn new(file: &Path, input: &[u8]) -> std::io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
-        let path = file.with_file_name(format!(".winc-format-{pid}-{id}.cj"));
+        let mut path = file.with_file_name(format!(".winc-format-{pid}-{id}"));
+        if let Some(extension) = file.extension() {
+            path.set_extension(extension);
+        }
         winc_backend::fs::create_new(&path, input)?;
         Ok(Self(path))
     }
@@ -59,8 +62,10 @@ impl FormatFile {
     fn native(&self) -> PathBuf {
         if let Some(place) = crate::wsl::locate_here(&self.0) {
             PathBuf::from(place.path)
-        } else {
+        } else if winc_backend::is_remote(&self.0) {
             PathBuf::from(winc_backend::native_lossy(&self.0).into_owned())
+        } else {
+            self.0.clone()
         }
     }
 }
