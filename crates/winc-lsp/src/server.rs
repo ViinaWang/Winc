@@ -32,7 +32,7 @@ impl Server {
 ///
 /// 共用服务器的语言列在同一项中。为 Python 保留多个候选，可使用已安装的实现。
 /// basedpyright 与 pyright 的服务器入口没有版本参数，未指定通信方式时报错并以非零状态退出，
-/// 因此不查询版本，只检查程序是否存在。仓颉的 LSPServer 也不提供可靠的版本查询参数。
+/// 因此不查询版本，只检查程序是否存在。仓颉的 `LSPServer` 也不提供可靠的版本查询参数。
 pub const SERVERS: &[Server] = &[
     Server {
         name: "rust-analyzer",
@@ -112,6 +112,8 @@ pub fn server_with_command(language: &str, configured: &str) -> Option<&'static 
 /// 返回打开文档时发送的协议语言标识。
 pub fn language_id<'a>(language: &'a str, file: &Path) -> &'a str {
     match language {
+        // 仓颉语言服务器要求协议标识为 `Cangjie`（区分大小写）。
+        "cangjie" => "Cangjie",
         "tsx" => "typescriptreact",
         "javascript"
             if file

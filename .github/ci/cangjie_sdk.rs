@@ -95,6 +95,12 @@ fn real_lspserver_handles_winc_client_requests() {
     let root = project();
     let file = root.join("src/main.cj");
     std::fs::write(&file, SOURCE).unwrap();
+    let build = std::process::Command::new("cjpm")
+        .arg("build")
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(build.status.success(), "{}\n{}", String::from_utf8_lossy(&build.stdout), String::from_utf8_lossy(&build.stderr));
     assert_eq!(winc_syntax::detect("main.cj").id, "cangjie");
     assert_eq!(winc_lsp::root_for(&file, "cangjie", Some(&root), &[]), Some(root.clone()));
     let shell = Shell::with_vars(std::env::vars_os().collect());
@@ -110,7 +116,9 @@ fn real_lspserver_handles_winc_client_requests() {
     assert!(caps.hover && caps.definition && caps.completion.is_some(), "{caps:?}");
     let uri = winc_lsp::file_uri(&file).unwrap();
     let text = Rope::from_str(SOURCE);
-    client.did_open(uri.clone(), winc_lsp::language_id("cangjie", &file).to_owned(), 1, text.clone());
+    let language = winc_lsp::language_id("cangjie", &file);
+    assert_eq!(language, "Cangjie");
+    client.did_open(uri.clone(), language.to_owned(), 1, text.clone());
     let at = SOURCE[..SOURCE.rfind("add(1,2)").unwrap()].chars().count();
     let position = caps.encoding.position(&text, at + 1).unwrap();
     let result = request(&mut client, &wakes, &uri, Request::Definition(position));
