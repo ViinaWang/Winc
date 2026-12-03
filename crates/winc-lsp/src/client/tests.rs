@@ -875,10 +875,32 @@ fn crashing_server_reports_exit_status_and_stderr() {
 
 #[test]
 fn initialize_declares_unversioned_diagnostics_and_project_options() {
-    let message = writer::initialize("file:///work", FOLDER, false, Some(r#"{"multiModuleOption":{}}"#));
+    let message = writer::initialize(
+        "file:///work",
+        FOLDER,
+        false,
+        Some(r#"{"multiModuleOption":{}}"#),
+    );
     let params = params(&message);
-    assert_eq!(params.field("initializationOptions").unwrap().0, r#"{"multiModuleOption":{}}"#);
-    let diagnostics = params.field("capabilities").unwrap().field("textDocument").unwrap().field("publishDiagnostics").unwrap();
+    assert_eq!(
+        params.field("initializationOptions").unwrap().0,
+        r#"{"multiModuleOption":{}}"#
+    );
+    let diagnostics = params
+        .field("capabilities")
+        .unwrap()
+        .field("textDocument")
+        .unwrap()
+        .field("publishDiagnostics")
+        .unwrap();
     assert_eq!(diagnostics.field("versionSupport").unwrap().0, "false");
-    assert_eq!(diagnostics.field("tagSupport").unwrap().field("valueSet").unwrap().0, "[1,2]");
+    assert_eq!(
+        diagnostics
+            .field("tagSupport")
+            .unwrap()
+            .field("valueSet")
+            .unwrap()
+            .0,
+        "[1,2]"
+    );
 }
