@@ -12,6 +12,7 @@ homepage.workspace = true
 globset.workspace = true
 notify.workspace = true
 ropey.workspace = true
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 
 # 按进程组终止服务器及其派生的进程。
 [target.'cfg(unix)'.dependencies]
