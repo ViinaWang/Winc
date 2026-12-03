@@ -106,7 +106,7 @@ mod tests {
         );
         assert_eq!(
             options.field("targetLib").unwrap().text().unwrap(),
-            root.join("build/release").to_string_lossy()
+            root.join("build").join("release").to_string_lossy()
         );
         assert_eq!(
             options.field("modulesHomeOption").unwrap().text().unwrap(),
