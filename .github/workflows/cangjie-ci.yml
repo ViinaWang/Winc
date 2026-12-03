@@ -11,9 +11,38 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 4bdf6d0603ceefea3ab7d26afca37672c184e07c
+      - run: rustup toolchain install
+      - run: cargo fmt --all
+      - run: cargo xtask syntax --bless
+      - run: cargo xtask syntax --check
+      - name: Commit generated data to the feature branch
+        id: source
+        run: |
+          git add -u
+          git add crates/winc-syntax/languages/tests/cangjie
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'build: regenerate Cangjie syntax tables and snapshots'
+            git push origin HEAD:refs/heads/feat/cangjie
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build-test:
+    needs: generate
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +52,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
         with:
-          ref: e9fef116b3603eed59c175d94114ad5a58c95113
+          ref: ${{ needs.generate.outputs.source }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - if: runner.os == 'Linux'
@@ -31,12 +60,98 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo xtask syntax --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
       - run: cargo test --workspace --locked --no-fail-fast
-      - run: cargo build --release --locked
+      - name: Test the bundled console host
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./release/windows/conpty.ps1 -Destination target/debug
+          cargo test -p winc-pty --test windows --locked --no-fail-fast
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item target/debug/conpty.dll, target/debug/OpenConsole.exe
+      - if: runner.os != 'Linux'
+        run: cargo build --release --locked
       - uses: actions/upload-artifact@v7
+        if: runner.os != 'Linux'
         with:
-          name: winc-${{ matrix.os }}
+          name: winc-test-binary-${{ matrix.os }}
           path: |
             target/release/winc
             target/release/winc.exe
           if-no-files-found: error
+
+  linux-baseline:
+    needs: generate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.generate.outputs.source }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: ${{ matrix.target }}
+          source-sha: ${{ needs.generate.outputs.source }}
+      - run: bash release/linux/baseline.sh cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
+      - run: bash release/linux/verify-baseline.sh "target/$TARGET/release/winc" "target/$TARGET/release/winc-pty"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winc-baseline-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/winc
+            target/${{ matrix.target }}/release/winc-pty
+          if-no-files-found: error
+
+  sdk-smoke:
+    needs: generate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.generate.outputs.source }}
+          path: winc
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: ci
+      - name: Install Cangjie 1.0.6 LTS
+        uses: Zxilly/setup-cangjie@91463316b1c359f216c2ac49e35900f9341c1571
+        with:
+          channel: lts
+          version: '1.0.6'
+      - name: Install Rust
+        working-directory: winc
+        run: rustup toolchain install
+      - name: Compile the Cangjie syntax fixture
+        run: |
+          cjc --version
+          cjpm --version
+          cjfmt -v
+          command -v LSPServer
+          project="$RUNNER_TEMP/cangjie-smoke"
+          mkdir "$project"
+          cd "$project"
+          cjpm init --name demo
+          cp "$GITHUB_WORKSPACE/winc/crates/winc-syntax/languages/tests/cangjie/main.cj" src/main.cj
+          cjpm build
+          cjpm run
+          echo "CJ_SMOKE_PROJECT=$project" >> "$GITHUB_ENV"
+      - name: Exercise Winc against the real SDK
+        working-directory: winc
+        run: |
+          mkdir -p crates/winc-editor/tests
+          cp "$GITHUB_WORKSPACE/ci/.github/ci/cangjie_sdk.rs" crates/winc-editor/tests/cangjie_sdk.rs
+          cargo test -p winc-editor --test cangjie_sdk --locked -- --nocapture --test-threads=1

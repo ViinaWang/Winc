@@ -9,12 +9,12 @@ editor single-quotes backticks triple-quotes
 
 keywords keyword
   abstract as break case catch class const continue do else enum extend finally for foreign func
-  if import in init interface is let macro main match mut open operator override package private
-  prop protected public quote redef return spawn static struct super synchronized this throw try
+  if import in init interface internal is let macro main match mut open operator override package
+  private prop protected public quote redef return spawn static struct super synchronized this throw try
   type unsafe var where while
 keywords builtin
   true false Bool Rune Float16 Float32 Float64 Int8 Int16 Int32 Int64 IntNative UInt8 UInt16
-  UInt32 UInt64 UIntNative Nothing Unit VArray This String Byte
+  UInt32 UInt64 UIntNative Nothing Unit VArray This Array String Byte
 
 role word capitalized -> type
 role word before ( -> function
@@ -29,10 +29,10 @@ mode code
   /'''/   string push triple-single
   /r?"/   string push double
   /r?'/   string push single
-  /@[A-Za-z_][A-Za-z0-9_]*/   decorator
-  @code-numbers
-  /[A-Za-z_][A-Za-z0-9_]*/   word
-  /`[A-Za-z_][A-Za-z0-9_]*`/   text
+  /@[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*/   decorator
+  @numbers
+  /[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*/   word
+  /`[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*`/   word
 
 mode block-comment kind comment
   /\/\*/   comment push block-comment

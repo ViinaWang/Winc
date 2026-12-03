@@ -1,0 +1,135 @@
+//! Real SDK integration tests, run only by the fork's SDK validation workflow.
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
+
+use ropey::Rope;
+use winc_core::LineEnding;
+use winc_editor::format::{Cancel, FormatRange, Formatter, Job, Plan};
+use winc_editor::shell::Shell;
+use winc_lsp::{Client, CompletionTrigger, DocumentChanges, Event, Request, Response};
+
+const WAIT: Duration = Duration::from_secs(60);
+
+const SOURCE: &str = "package demo\n\nfunc add(a: Int64, b: Int64): Int64 {\n    a + b\n}\n\nmain() {\n    let 文本 = \"😀\"; let result=add(1,2)\n    println(文本)\n    println(result)\n}\n";
+
+fn project() -> PathBuf {
+    PathBuf::from(std::env::var_os("CJ_SMOKE_PROJECT").unwrap())
+}
+
+fn apply(text: &Rope, changes: &[winc_core::Change]) -> String {
+    let mut text = text.clone();
+    for change in changes {
+        text.remove(change.start..change.start + change.removed.chars().count());
+        text.insert(change.start, &change.inserted);
+    }
+    text.to_string()
+}
+
+fn format(formatter: &Formatter, file: &Path, input: &str, range: Option<usize>) -> String {
+    let text = Rope::from_str(input);
+    let mut plan = Plan::new(winc_syntax::find("cangjie").unwrap(), file, None, None).unwrap();
+    if let Some(line) = range {
+        plan.restrict(&FormatRange::new(&text, text.line_to_char(line), text.line_to_char(line + 1))).unwrap();
+    }
+    let job = Job {
+        plan,
+        line_ending: LineEnding::detect(&text),
+        text: text.clone(),
+        timeout: WAIT,
+    };
+    let result = formatter.run(job, &Cancel::default()).unwrap();
+    assert_eq!(result.tool, "cjfmt");
+    apply(&text, &result.changes)
+}
+
+#[test]
+fn real_cjfmt_formats_unsaved_contents_and_ranges() {
+    let root = project();
+    let file = root.join("src/format-smoke.cj");
+    let saved = "package demo\n";
+    std::fs::write(&file, saved).unwrap();
+    let formatter = Formatter::with_vars(std::env::vars_os().collect());
+    let input = "package demo\n\nfunc one(): Int64 {1+2}\n\nfunc two(): Int64 {3+4}\n";
+    let all = format(&formatter, &file, input, None);
+    assert!(all.contains("1 + 2") && all.contains("3 + 4"), "{all}");
+    assert_eq!(format(&formatter, &file, &all, None), all);
+    let ranged = format(&formatter, &file, input, Some(2));
+    assert!(ranged.contains("1 + 2") && ranged.contains("3+4"), "{ranged}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), saved);
+    assert!(!std::fs::read_dir(file.parent().unwrap()).unwrap().any(|entry| {
+        entry.unwrap().file_name().to_string_lossy().starts_with(".winc-format-")
+    }));
+    std::fs::remove_file(file).unwrap();
+}
+
+/// Wait for an event of interest, without assuming which progress messages the server sends.
+fn wait_for<T>(client: &Client, wakes: &Receiver<()>, mut select: impl FnMut(Event) -> Option<T>) -> T {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        for event in client.drain() {
+            eprintln!("{event:?}");
+            if let Event::Stopped { error } = &event {
+                panic!("language server stopped: {error:?}\n{}", client.stderr());
+            }
+            if let Some(result) = select(event) {
+                return result;
+            }
+        }
+        wakes.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or_else(|error| {
+            panic!("language server event timeout: {error}\n{}", client.stderr());
+        });
+    }
+}
+
+fn request(client: &mut Client, wakes: &Receiver<()>, uri: &str, request: Request) -> Response {
+    let id = client.request(uri.to_owned(), 1, request, WAIT).unwrap();
+    wait_for(client, wakes, |event| match event {
+        Event::Response { id: received, result, .. } if received == id => Some(result.unwrap()),
+        _ => None,
+    })
+}
+
+#[test]
+fn real_lspserver_handles_winc_client_requests() {
+    let root = project();
+    let file = root.join("src/main.cj");
+    std::fs::write(&file, SOURCE).unwrap();
+    assert_eq!(winc_syntax::detect("main.cj").id, "cangjie");
+    assert_eq!(winc_lsp::root_for(&file, "cangjie", Some(&root), &[]), Some(root.clone()));
+    let shell = Shell::with_vars(std::env::vars_os().collect());
+    let checked = shell.check_lsp("cangjie", None);
+    assert_eq!(checked.server.unwrap().name, "LSPServer");
+    let command = shell.lsp_command("cangjie", &root, None).unwrap();
+    let (wake, wakes) = mpsc::channel();
+    let mut client = Client::start(root, move || Ok(command), move || { let _ = wake.send(()); }).unwrap();
+    let caps = wait_for(&client, &wakes, |event| match event {
+        Event::Ready(caps) => Some(caps),
+        _ => None,
+    });
+    assert!(caps.hover && caps.definition && caps.completion.is_some(), "{caps:?}");
+    let uri = winc_lsp::file_uri(&file).unwrap();
+    let text = Rope::from_str(SOURCE);
+    client.did_open(uri.clone(), winc_lsp::language_id("cangjie", &file).to_owned(), 1, text.clone());
+    let at = SOURCE[..SOURCE.rfind("add(1,2)").unwrap()].chars().count();
+    let position = caps.encoding.position(&text, at + 1).unwrap();
+    let result = request(&mut client, &wakes, &uri, Request::Definition(position));
+    assert!(matches!(result, Response::Definition(ref locations) if locations.iter().any(|location| location.uri == uri && location.selection.start.line == 2)), "{result:?}");
+    let result = request(&mut client, &wakes, &uri, Request::Hover(position));
+    assert!(matches!(result, Response::Hover(Some(ref hover)) if hover.contents.iter().any(|item| item.value.contains("add"))), "{result:?}");
+    let completion = caps.encoding.position(&text, at + 2).unwrap();
+    let result = request(&mut client, &wakes, &uri, Request::Completion { position: completion, trigger: CompletionTrigger::Invoked });
+    assert!(matches!(result, Response::Completion(Some(ref completion)) if completion.items.iter().any(|item| item.label.contains("add"))), "{result:?}");
+    let start = caps.encoding.position(&text, at).unwrap();
+    let end = caps.encoding.position(&text, at + 3).unwrap();
+    client.did_change(uri.clone(), 2, DocumentChanges::Incremental(vec![winc_lsp::Change {
+        range: winc_lsp::Range { start, end },
+        text: "missingFunction".to_owned(),
+    }]));
+    wait_for(&client, &wakes, |event| match event {
+        Event::Diagnostics(diagnostics) if diagnostics.uri == uri && diagnostics.items.iter().any(|item| item.message.contains("missingFunction")) => Some(()),
+        _ => None,
+    });
+    client.did_close(uri);
+    client.shutdown();
+}

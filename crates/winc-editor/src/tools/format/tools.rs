@@ -249,7 +249,7 @@ pub const PRESETS: &[Preset] = &[
         languages: &["xml", "svg"],
         auto: Auto::Never,
     },
-    // 修复工具同样从标准输入读取、向标准输出写出修复后的内容。仍有无法自动修复的问题时不算失败：
+    // 修复工具从标准输入读取、向标准输出写出修复后的内容。仍有无法自动修复的问题时不算失败：
     // Ruff 加 `--exit-zero`；ESLint 此时退出码为 1，修复后的内容在 JSON 结果里
     // （见 `super::eslint_output`）。
     Preset {
@@ -290,6 +290,7 @@ pub const PRESETS: &[Preset] = &[
 /// 参数追加在末尾，因为 `ruff format`、`swift-format format` 的选项必须跟在子命令之后。
 const RANGE_ARGS: &[(&str, Option<&str>, &[&str])] = &[
     ("clang-format", None, &["--lines={start-line}:{end-line}"]),
+    ("cjfmt", None, &["-l", "{start-line}:{end-line}"]),
     (
         "swift-format",
         Some("format"),

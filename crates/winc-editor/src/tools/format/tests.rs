@@ -816,3 +816,37 @@ fn file_formatter_uses_the_buffer_and_removes_the_copy() {
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// 文件型工具使用源文件扩展名，范围格式化接收全文与行号。
+#[cfg(unix)]
+#[test]
+fn file_formatter_preserves_extension_and_passes_line_range() {
+    let dir = scratch("file-formatter-range");
+    let bin = dir.join("bin");
+    fake_tool(
+        &bin,
+        "cjfmt",
+        "test \"$3\" = -l && test \"$4\" = 2:2 && case \"$2\" in *.cj) sed '2s/b/B/' \"$2\" > \"$2.out\" && mv \"$2.out\" \"$2\";; *) exit 1;; esac",
+    );
+    let file = dir.join("main.cj");
+    let text = Rope::from_str("a\nb\nc\n");
+    let formatter = formatter(&bin);
+    let mut plan = Plan::new(language("cangjie"), &file, None, None).unwrap();
+    plan.restrict(&FormatRange::new(&text, 2, 4)).unwrap();
+    let job = Job {
+        plan,
+        line_ending: LineEnding::detect(&text),
+        text,
+        timeout: TOOL_TIMEOUT,
+    };
+    let result = formatter.run(job, &Cancel::default()).unwrap();
+    let mut rope = Rope::from_str("a\nb\nc\n");
+    for change in &result.changes {
+        rope.remove(change.start..change.start + change.removed.chars().count());
+        rope.insert(change.start, &change.inserted);
+    }
+    assert_eq!(rope.to_string(), "a\nB\nc\n");
+    assert!(!file.exists());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
