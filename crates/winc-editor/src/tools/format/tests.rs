@@ -851,7 +851,6 @@ fn file_formatter_preserves_extension_and_passes_line_range() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-
 /// 本机临时副本不在项目中，失败或正常结束时都按作用域删除。
 #[test]
 fn file_formatter_copy_lives_outside_the_project() {

@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 079adeade9dad99ee725e0c9a66819adac36a448
+          ref: dd33678e736792bdc2764fab30f836c348713430
       - run: rustup toolchain install
       - run: cargo fmt --all
       - name: Commit formatting changes
@@ -38,7 +38,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'style: format Cangjie refactoring'
+            git commit -m 'style: format language server initialization'
             git push origin HEAD:refs/heads/feat/cangjie
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -205,7 +205,7 @@ jobs:
       - name: Check affected crates
         working-directory: winc
         run: |
-          cargo clippy -p winc-lsp -p winc-editor -p winc-syntax --all-targets --locked -- -D warnings
+          cargo clippy -p winc-lsp -p winc-editor -p winc-syntax -p winc-app --all-targets --locked -- -D warnings
           cargo test -p winc-lsp -p winc-editor -p winc-syntax --locked --no-fail-fast
       - name: Compile the Cangjie syntax fixture
         run: |

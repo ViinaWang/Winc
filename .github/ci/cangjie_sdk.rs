@@ -111,7 +111,7 @@ fn real_lspserver_handles_winc_client_requests() {
     assert_eq!(checked.server.unwrap().name, "LSPServer");
     let command = shell.lsp_command("cangjie", &root, None).unwrap();
     let (wake, wakes) = mpsc::channel();
-    let mut client = Client::start(root, move || Ok(command), move || { let _ = wake.send(()); }).unwrap();
+    let mut client = Client::start(root, winc_lsp::ServerProfile::Cangjie, move || Ok(command), move || { let _ = wake.send(()); }).unwrap();
     let caps = wait_for(&client, &wakes, |event| match event {
         Event::Ready(caps) => Some(caps),
         _ => None,

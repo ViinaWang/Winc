@@ -1,7 +1,50 @@
 //! 内置命令、项目根目录与本地文件 URI。
 
+mod cangjie;
+
 use std::fmt::Write as _;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// 服务器初始化的差异。共用同一进程的语言必须使用同一种初始化方式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ServerProfile {
+    /// 标准 LSP 初始化。
+    #[default]
+    Standard,
+    /// 官方仓颉服务器，按 cjpm 清单初始化。
+    Cangjie,
+}
+
+impl ServerProfile {
+    /// 按文档语言选取初始化方式，不依赖程序的文件名。
+    pub fn for_language(language: &str) -> Self {
+        match language {
+            "cangjie" => Self::Cangjie,
+            _ => Self::Standard,
+        }
+    }
+
+    /// 准备初始化请求需要的能力声明及服务器选项。
+    pub(crate) fn initialization(self, root: &Path, command: &Command) -> io::Result<Initialization> {
+        match self {
+            Self::Standard => Ok(Initialization { diagnostic_versions: true, options: None }),
+            Self::Cangjie => Ok(Initialization {
+                diagnostic_versions: false,
+                options: cangjie::initialization_options(root, command)?,
+            }),
+        }
+    }
+}
+
+/// 初始化请求的通用参数。
+pub(crate) struct Initialization {
+    /// 是否接收带版本号的诊断。
+    pub diagnostic_versions: bool,
+    /// 服务器专用的初始化选项（JSON）。
+    pub options: Option<String>,
+}
 
 /// 一种内置语言服务器及其默认参数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -175,6 +175,7 @@ fn server_app(name: &str, fail: bool) -> (App, PathBuf, ServerKey, PathBuf) {
     let key = ServerKey {
         root: dir.clone(),
         program: script,
+        profile: winc_lsp::ServerProfile::Standard,
         args: vec![uri.into(), trace.clone().into_os_string(), mode.into()],
     };
     (app, dir, key, trace)

@@ -692,6 +692,7 @@ fn a_stalled_process_is_killed_even_when_stdin_is_blocked() {
     let (wake, wakes) = mpsc::channel();
     let client = Client::start(
         root,
+        ServerProfile::Standard,
         || {
             let mut command = Command::new("/bin/sh");
             command.args([
@@ -748,6 +749,7 @@ fn idle_server_does_not_wake_watcher_periodically() {
     let (wake, wakes) = mpsc::channel();
     let mut client = Client::start(
         root,
+        ServerProfile::Standard,
         || {
             let mut command = Command::new("/bin/sh");
             command.args([
@@ -833,6 +835,7 @@ fn crashing_server_reports_exit_status_and_stderr() {
     let (wake, wakes) = mpsc::channel();
     let client = Client::start(
         root,
+        ServerProfile::Standard,
         || {
             let mut command = Command::new("/bin/sh");
             command.args([

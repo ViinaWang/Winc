@@ -12,11 +12,6 @@ use toml_edit::DocumentMut;
 
 use crate::{file_uri, json};
 
-/// 官方 SDK 的服务器程序（Windows 的扩展名不参与比较）。
-pub(super) fn is_server(command: &Command) -> bool {
-    Path::new(command.get_program()).file_stem() == Some("LSPServer".as_ref())
-}
-
 /// 从 SDK 环境和项目清单构造初始化参数。目前支持普通单模块项目。
 /// 没有清单时沿用服务器的默认包模式。
 pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Result<Option<String>> {
@@ -95,7 +90,8 @@ mod tests {
         std::fs::write(
             root.join("cjpm.toml"),
             "[package]\nname = \"demo\"\nsrc-dir = \"code\"\ntarget-dir = \"build\"\n",
-        ).unwrap();
+        )
+        .unwrap();
         let home = root.join("sdk");
         let mut command = Command::new("LSPServer");
         command.env_clear().env("CANGJIE_HOME", &home);
@@ -104,12 +100,26 @@ mod tests {
         let modules = options.field("multiModuleOption").unwrap();
         let module = modules.field(&uri(&root).unwrap()).unwrap();
         assert_eq!(module.field("name").unwrap().text().unwrap(), "demo");
-        assert_eq!(module.field("src_path").unwrap().text().unwrap(), uri(&root.join("code")).unwrap());
-        assert_eq!(options.field("targetLib").unwrap().text().unwrap(), root.join("build/release").to_string_lossy());
-        assert_eq!(options.field("modulesHomeOption").unwrap().text().unwrap(), home.to_string_lossy());
+        assert_eq!(
+            module.field("src_path").unwrap().text().unwrap(),
+            uri(&root.join("code")).unwrap()
+        );
+        assert_eq!(
+            options.field("targetLib").unwrap().text().unwrap(),
+            root.join("build/release").to_string_lossy()
+        );
+        assert_eq!(
+            options.field("modulesHomeOption").unwrap().text().unwrap(),
+            home.to_string_lossy()
+        );
         command.env_remove("CANGJIE_HOME");
         let options = initialization_options(&root, &command).unwrap().unwrap();
-        assert!(Value::parse(&options).unwrap().field("modulesHomeOption").is_none());
+        assert!(
+            Value::parse(&options)
+                .unwrap()
+                .field("modulesHomeOption")
+                .is_none()
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 }
