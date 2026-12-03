@@ -13,47 +13,7 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  generate:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install
-      - run: cargo fmt --all
-      - run: cargo xtask syntax --bless
-      - run: cargo xtask syntax --check
-      - name: Export generated changes
-        run: |
-          git add crates/winc-syntax/src crates/winc-syntax/languages/tests
-          git add -u
-          git diff --cached --binary > generated.patch
-      - uses: actions/upload-artifact@v7
-        with:
-          name: generated-patch
-          path: generated.patch
-
-  publish-generated:
-    needs: generate
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: a3dc696c5d490429e8111b01edfce68cbea73a11
-      - uses: actions/download-artifact@v8
-        with:
-          name: generated-patch
-      - name: Commit generated language data to the feature branch
-        run: |
-          if [ ! -s generated.patch ]; then exit 0; fi
-          git apply --index generated.patch
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'build: regenerate syntax tables and snapshots'
-          git push origin HEAD:refs/heads/feat/cangjie
-
   build-test:
-    needs: generate
     strategy:
       fail-fast: false
       matrix:
@@ -62,17 +22,14 @@ jobs:
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
         with:
-          name: generated-patch
-      - shell: bash
-        run: |
-          if [ -s generated.patch ]; then git apply generated.patch; fi
+          ref: e9fef116b3603eed59c175d94114ad5a58c95113
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish fonts-dejavu-core fonts-noto-cjk
       - run: cargo fmt --all --check
+      - run: cargo xtask syntax --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked --no-fail-fast
       - run: cargo build --release --locked
@@ -82,3 +39,4 @@ jobs:
           path: |
             target/release/winc
             target/release/winc.exe
+          if-no-files-found: error

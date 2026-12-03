@@ -911,7 +911,11 @@ impl Formatter {
             .env("WINC_FILE", &file)
             .stderr(Stdio::piped());
 
-        let input = if format_file.is_some() { Vec::new() } else { input };
+        let input = if format_file.is_some() {
+            Vec::new()
+        } else {
+            input
+        };
         let output = match process::run(&mut command, input, job.timeout, cancel) {
             Ok(output) => output,
             Err(RunError::Spawn(e)) if e.kind() == std::io::ErrorKind::NotFound => {

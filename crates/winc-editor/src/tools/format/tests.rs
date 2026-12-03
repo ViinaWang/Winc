@@ -803,7 +803,11 @@ fn tools_found_in_a_wsl_distro_are_remembered_until_forgotten() {
 fn file_formatter_uses_the_buffer_and_removes_the_copy() {
     let dir = scratch("file-formatter");
     let bin = dir.join("bin");
-    fake_tool(&bin, "cjfmt", "tr a-z A-Z < \"$2\" > \"$2.out\" && mv \"$2.out\" \"$2\"");
+    fake_tool(
+        &bin,
+        "cjfmt",
+        "tr a-z A-Z < \"$2\" > \"$2.out\" && mv \"$2.out\" \"$2\"",
+    );
     let file = dir.join("main.cj");
     std::fs::write(&file, "disk").unwrap();
     let formatted = format(&formatter(&bin), &file, "cjfmt -f {format-file}", "buffer").unwrap();
