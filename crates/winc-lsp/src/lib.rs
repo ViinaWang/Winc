@@ -11,6 +11,6 @@ pub use client::{Client, DocumentChanges, Event, Request, RequestError, RequestI
 pub use position::{Change, Position, PositionEncoding, Range};
 pub use protocol::*;
 pub use server::{
-    SERVERS, Server, ServerProfile, file_path, file_uri, language_id, root_for, root_markers, server_with_command,
-    servers_for,
+    SERVERS, Server, ServerProfile, file_path, file_uri, language_id, root_for, root_markers,
+    server_with_command, servers_for,
 };
