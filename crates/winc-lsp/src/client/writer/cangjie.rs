@@ -29,11 +29,21 @@ pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Resu
     let Some(package) = manifest.get("package") else {
         return Ok(None);
     };
-    let name = package.get("name").and_then(toml_edit::Item::as_str)
+    let name = package
+        .get("name")
+        .and_then(toml_edit::Item::as_str)
         .ok_or_else(|| io::Error::other("cjpm.toml: missing package.name"))?;
-    let src = package.get("src-dir").and_then(toml_edit::Item::as_str).unwrap_or("src");
-    let target = package.get("target-dir").and_then(toml_edit::Item::as_str).unwrap_or("target");
-    let home = command.get_envs().find_map(|(key, value)| (key == "CANGJIE_HOME").then_some(value).flatten())
+    let src = package
+        .get("src-dir")
+        .and_then(toml_edit::Item::as_str)
+        .unwrap_or("src");
+    let target = package
+        .get("target-dir")
+        .and_then(toml_edit::Item::as_str)
+        .unwrap_or("target");
+    let home = command
+        .get_envs()
+        .find_map(|(key, value)| (key == "CANGJIE_HOME").then_some(value).flatten())
         .map(std::ffi::OsStr::to_owned)
         .or_else(|| std::env::var_os("CANGJIE_HOME"));
     let mut out = String::from(r#"{"multiModuleOption":{"#);
@@ -43,7 +53,10 @@ pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Resu
     out.push_str(r#","src_path":"#);
     json::string(&mut out, &uri(&root.join(src))?);
     out.push_str(r#","combined":false,"requires":{}}},"targetLib":"#);
-    json::string(&mut out, &root.join(target).join("release").to_string_lossy());
+    json::string(
+        &mut out,
+        &root.join(target).join("release").to_string_lossy(),
+    );
     out.push_str(r#","conditionCompileOption":{},"singleConditionCompileOption":{},"conditionCompilePaths":[],"telemetryOption":false"#);
     if let Some(home) = home {
         let home = Path::new(&home);

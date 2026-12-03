@@ -139,9 +139,33 @@ fn real_lspserver_handles_winc_client_requests() {
         range: winc_lsp::Range { start, end },
         text: "missingFunction".to_owned(),
     }]));
-    wait_for(&client, &wakes, |event| match event {
-        Event::Diagnostics(diagnostics) if diagnostics.uri == uri && diagnostics.items.iter().any(|item| item.message.contains("missingFunction")) => Some(()),
-        _ => None,
+    // The application requests semantic tokens after an edit. SDK 1.0.6
+    // marks the compilation cache stale on didChange; the query triggers analysis.
+    let semantic_id = client.request(
+        uri.clone(),
+        2,
+        Request::Interactive(winc_lsp::InteractiveRequest::SemanticFull(None)),
+        WAIT,
+    ).unwrap();
+    let mut diagnosed = false;
+    let mut highlighted = false;
+    wait_for(&client, &wakes, |event| {
+        match event {
+            Event::Diagnostics(diagnostics) if diagnostics.uri == uri => {
+                diagnosed |= diagnostics.items.iter().any(|item| item.message.contains("missingFunction"));
+            }
+            Event::Response { id, result, .. } if id == semantic_id => {
+                let response = result.unwrap_or_else(|error| panic!("{error:?}\n{}", client.stderr()));
+                assert!(matches!(response,
+                    Response::Interactive(winc_lsp::InteractiveResponse::SemanticFull(
+                        winc_lsp::SemanticTokens::Full { ref data, .. }
+                    )) if !data.is_empty()
+                ), "{response:?}");
+                highlighted = true;
+            }
+            _ => {}
+        }
+        (diagnosed && highlighted).then_some(())
     });
     client.did_close(uri);
     client.shutdown();
