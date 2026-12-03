@@ -27,7 +27,7 @@ fn defaults_preserve_python_priority_and_share_language_servers() {
     assert_eq!(language_id("python", Path::new("a.py")), "python");
     assert_eq!(names("latex"), ["texlab"]);
     assert_eq!(names("cangjie"), ["LSPServer"]);
-    assert_eq!(language_id("cangjie", Path::new("main.cj")), "cangjie");
+    assert_eq!(language_id("cangjie", Path::new("main.cj")), "Cangjie");
     assert_eq!(root_markers("cangjie"), ["cjpm.toml"]);
     assert!(names("text").is_empty());
 }
