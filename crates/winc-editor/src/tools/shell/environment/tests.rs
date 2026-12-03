@@ -2,7 +2,6 @@
 //! 缺少标记时的失败。
 
 use super::*;
-#[cfg(unix)]
 use crate::test_util::scratch;
 #[cfg(unix)]
 use crate::tools::format::tests::{TOOL_TIMEOUT, fake_tool};
@@ -67,4 +66,30 @@ fn a_fake_login_shell_is_asked_and_waited_for() {
 fn the_account_names_the_login_shell() {
     let shell = PathBuf::from(account_shell().expect("当前用户有登录 shell"));
     assert!(shell.is_absolute() && shell.exists(), "{}", shell.display());
+}
+
+/// SDK 的环境脚本在给定目录运行，保留登录环境并取得新增的变量。
+#[test]
+fn cangjie_sdk_loads_its_own_environment() {
+    let root = scratch("cangjie sdk");
+    #[cfg(unix)]
+    std::fs::write(
+        root.join("envsetup.sh"),
+        "echo 'SDK setup'\nexport CANGJIE_HOME=\"$PWD\"\nexport WINC_SDK_TEST=loaded\nexport PATH=\"$PWD/bin:$PATH\"\n",
+    ).unwrap();
+    #[cfg(windows)]
+    std::fs::write(
+        root.join("envsetup.bat"),
+        "@echo off\r\nset \"CANGJIE_HOME=%CD%\"\r\nset \"WINC_SDK_TEST=loaded\"\r\nset \"PATH=%CD%\\bin;%PATH%\"\r\n",
+    ).unwrap();
+    let mut vars: Vars = std::env::vars_os().collect();
+    vars.push(("WINC_SDK_BASE".into(), "base".into()));
+    let sdk = cangjie_sdk(&root, &vars).unwrap();
+    let get = |name: &str| sdk.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_os_str());
+    assert_eq!(get("WINC_SDK_BASE"), Some(OsStr::new("base")));
+    assert_eq!(get("WINC_SDK_TEST"), Some(OsStr::new("loaded")));
+    let home = Path::new(get("CANGJIE_HOME").unwrap());
+    assert_eq!(winc_config::files::canonicalize(home).unwrap(), winc_config::files::canonicalize(&root).unwrap());
+    assert_eq!(std::env::split_paths(get("PATH").unwrap()).next(), Some(home.join("bin")));
+    std::fs::remove_dir_all(root).unwrap();
 }

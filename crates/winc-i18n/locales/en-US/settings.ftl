@@ -537,3 +537,7 @@ settings-imported-ignored = { $count ->
 }
 settings-import-invalid = “{ $name }” isn’t a valid settings file
 settings-import-failed = Couldn’t import settings: { $error }
+
+# Cangjie SDK environment.
+settings-cangjie-sdk-load-failed = Couldn’t load the Cangjie SDK environment ({ $error })
+settings-cangjie-sdk-no-environment = The Cangjie SDK script didn’t return an environment

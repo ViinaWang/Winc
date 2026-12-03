@@ -27,9 +27,16 @@ impl ServerProfile {
     }
 
     /// 准备初始化请求需要的能力声明及服务器选项。
-    pub(crate) fn initialization(self, root: &Path, command: &Command) -> io::Result<Initialization> {
+    pub(crate) fn initialization(
+        self,
+        root: &Path,
+        command: &Command,
+    ) -> io::Result<Initialization> {
         match self {
-            Self::Standard => Ok(Initialization { diagnostic_versions: true, options: None }),
+            Self::Standard => Ok(Initialization {
+                diagnostic_versions: true,
+                options: None,
+            }),
             Self::Cangjie => Ok(Initialization {
                 diagnostic_versions: false,
                 options: cangjie::initialization_options(root, command)?,

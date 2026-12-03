@@ -534,3 +534,7 @@ settings-imported-new = 已导入设置
 settings-imported-ignored = 已导入设置，{ $count } 项无法识别，已忽略
 settings-import-invalid = 「{ $name }」不是有效的设置文件
 settings-import-failed = 无法导入设置：{ $error }
+
+# 仓颉 SDK 环境。
+settings-cangjie-sdk-load-failed = 无法加载仓颉 SDK 环境（{ $error }）
+settings-cangjie-sdk-no-environment = 仓颉 SDK 的脚本未输出环境变量

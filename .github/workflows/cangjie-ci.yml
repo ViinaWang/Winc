@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: dd33678e736792bdc2764fab30f836c348713430
+          ref: 5bc7ab8984939abb1dabafa005234e82ec3ed250
       - run: rustup toolchain install
       - run: cargo fmt --all
       - name: Commit formatting changes
@@ -38,7 +38,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'style: format language server initialization'
+            git commit -m 'style: format Cangjie SDK environment loading'
             git push origin HEAD:refs/heads/feat/cangjie
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

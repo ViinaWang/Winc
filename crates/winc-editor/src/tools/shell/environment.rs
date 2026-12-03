@@ -7,7 +7,9 @@
 )]
 
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use winc_i18n::t;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -69,6 +71,59 @@ fn login_shell(shell: &OsStr, timeout: Duration) -> Result<Vars, String> {
     let output = process::run(&mut command, Vec::new(), timeout, &Default::default())
         .map_err(|e| e.to_string())?;
     parse(&output.stdout).ok_or_else(|| "shell 未输出环境变量".to_owned())
+}
+
+/// 在登录环境上执行 SDK 自带的脚本，再取脚本设置的环境。
+pub(super) fn cangjie_sdk(root: &Path, vars: &Vars) -> Result<Vars, String> {
+    #[cfg(unix)]
+    let mut command = {
+        let mut command = Command::new("/bin/bash");
+        let script = format!("source ./envsetup.sh && {}", print_script());
+        command.args(["-c", &script]);
+        command
+    };
+    #[cfg(windows)]
+    let mut command = {
+        // cmd 的 /U 使内置命令 set 向管道写 UTF-16，不受当前代码页影响。
+        let mut command = Command::new("cmd.exe");
+        command.args(["/D", "/Q", "/U", "/C", "call envsetup.bat >nul && set"]);
+        command
+    };
+    command
+        .current_dir(root)
+        .env_clear()
+        .envs(vars.iter().map(|(name, value)| (name, value)))
+        .stderr(Stdio::piped());
+    let output = process::run(&mut command, Vec::new(), SHELL_TIMEOUT, &Default::default())
+        .map_err(|error| t!("settings-cangjie-sdk-load-failed", error = error.to_string()))?;
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        let error = format!("{} {}", output.status, error.trim());
+        return Err(t!("settings-cangjie-sdk-load-failed", error = error));
+    }
+    #[cfg(unix)]
+    let vars = parse(&output.stdout);
+    #[cfg(windows)]
+    let vars = parse_cmd(&output.stdout);
+    vars.ok_or_else(|| t!("settings-cangjie-sdk-no-environment").to_owned())
+}
+
+/// 读取 cmd /U 的 set 输出。以第一个等号分隔，保留值中的等号和 Unicode 字符。
+#[cfg(windows)]
+fn parse_cmd(output: &[u8]) -> Option<Vars> {
+    use std::os::windows::ffi::OsStringExt;
+    let units: Vec<_> = output.chunks_exact(2)
+        .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+        .collect();
+    let vars: Vars = units.split(|&unit| unit == 10).filter_map(|line| {
+        let line = line.strip_suffix(&[13]).unwrap_or(line);
+        let equal = line.iter().position(|&unit| unit == 61)?;
+        (equal != 0).then(|| (
+            OsString::from_wide(&line[..equal]),
+            OsString::from_wide(&line[equal + 1..]),
+        ))
+    }).collect();
+    vars.iter().any(|(name, _)| name.eq_ignore_ascii_case("PATH")).then_some(vars)
 }
 
 /// 返回让 shell 打印环境的脚本，输出由 [`path_in`] 或 [`parse`] 解析。

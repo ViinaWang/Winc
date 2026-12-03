@@ -62,6 +62,17 @@ impl Shell {
         }))
     }
 
+    /// 在当前登录环境的基础上加载仓颉 SDK，返回仅供该 SDK 的工具使用的环境。
+    ///
+    /// 需要运行 SDK 的环境脚本，应在后台线程调用。不改变本实例及应用进程的环境。
+    ///
+    /// # Errors
+    ///
+    /// SDK 环境脚本无法运行或未能输出环境时返回错误说明。
+    pub fn with_cangjie_sdk(&self, root: &Path) -> Result<Self, String> {
+        environment::cangjie_sdk(root, self.vars()).map(Self::with_vars)
+    }
+
     /// 是否已取到环境：已取到时在 `PATH` 里找程序无需再等待。
     pub fn is_ready(&self) -> bool {
         self.0.fixed.is_some() || self.0.vars.get().is_some()
