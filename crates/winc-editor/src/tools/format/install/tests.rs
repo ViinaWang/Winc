@@ -11,7 +11,11 @@ fn every_preset_says_how_to_install_it() {
         assert!(knows(preset.program()), "{}", preset.program());
     }
     for install in INSTALLS {
-        assert!(!install.ways.is_empty() || install.note.is_some(), "{}", install.program);
+        assert!(
+            !install.ways.is_empty() || install.note.is_some(),
+            "{}",
+            install.program
+        );
         assert!(install.url.starts_with("https://"));
     }
 }

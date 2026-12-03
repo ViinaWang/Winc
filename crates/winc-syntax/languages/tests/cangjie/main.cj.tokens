@@ -1,0 +1,51 @@
+  1 | package demo
+    | ^^^^^^^ keyword
+  2 | import std.collection.*
+    | ^^^^^^ keyword
+  3 | 
+  4 | /* outer /* nested */ comment */
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment
+  5 | public struct User {
+    | ^^^^^^ keyword
+    |        ^^^^^^ keyword
+    |               ^^^^ type
+  6 |     let name: String
+    |     ^^^ keyword
+    |               ^^^^^^ builtin
+  7 |     init(name: String) {
+    |     ^^^^ keyword
+    |                ^^^^^^ builtin
+  8 |         this.name = name
+    |         ^^^^ keyword
+  9 |     }
+ 10 | }
+ 11 | 
+ 12 | main() {
+    | ^^^^ keyword
+ 13 |     let n: Int64 = 42
+    |     ^^^ keyword
+    |            ^^^^^ builtin
+    |                    ^^ number
+ 14 |     let raw = ##'${n}\n'##
+    |     ^^^ keyword
+    |               ^^^^^^^^^^^^ string
+ 15 |     let greeting = "Hello ${User('CJ').name}"
+    |     ^^^ keyword
+    |                    ^^^^^^^^^ string
+    |                             ^^^^ type
+    |                                  ^^^^ string
+    |                                            ^^ string
+ 16 |     let rune = r'字'
+    |     ^^^ keyword
+    |                ^^^^ string
+ 17 |     let multiline = """
+    |     ^^^ keyword
+    |                     ^^^ string
+ 18 |         ${n}
+    | ^^^^^^^^^^ string
+    |            ^ string
+ 19 |         """
+    | ^^^^^^^^^^^ string
+ 20 |     println(greeting)
+    |     ^^^^^^^ function
+ 21 | }
