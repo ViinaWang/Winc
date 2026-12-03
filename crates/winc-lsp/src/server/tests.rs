@@ -444,17 +444,25 @@ fn server_uris_are_rewritten_to_the_sent_form() {
     assert_eq!(canonical_uri(&sent), sent);
 }
 
-
 /// 嵌套的独立仓颉模块使用各自的清单。
 #[test]
 fn cangjie_uses_the_nearest_manifest() {
     let dir = sample_tree(
         "cangjie",
-        &["outer/cjpm.toml", "outer/inner/cjpm.toml", "outer/inner/src/main.cj"],
+        &[
+            "outer/cjpm.toml",
+            "outer/inner/cjpm.toml",
+            "outer/inner/src/main.cj",
+        ],
     );
     let root = dir.join("outer/inner");
     assert_eq!(
-        root_for(&root.join("src/main.cj"), "cangjie", Some(&dir.join("outer")), &[]),
+        root_for(
+            &root.join("src/main.cj"),
+            "cangjie",
+            Some(&dir.join("outer")),
+            &[]
+        ),
         Some(root),
     );
     std::fs::remove_dir_all(dir).unwrap();

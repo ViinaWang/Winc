@@ -95,7 +95,8 @@ mod tests {
         std::fs::write(
             root.join("cjpm.toml"),
             "[package]\nname = \"demo\"\nsrc-dir = \"code\"\ntarget-dir = \"build\"\n",
-        ).unwrap();
+        )
+        .unwrap();
         let home = root.join("sdk");
         let mut command = Command::new("LSPServer");
         command.env_clear().env("CANGJIE_HOME", &home);
@@ -104,12 +105,26 @@ mod tests {
         let modules = options.field("multiModuleOption").unwrap();
         let module = modules.field(&uri(&root).unwrap()).unwrap();
         assert_eq!(module.field("name").unwrap().text().unwrap(), "demo");
-        assert_eq!(module.field("src_path").unwrap().text().unwrap(), uri(&root.join("code")).unwrap());
-        assert_eq!(options.field("targetLib").unwrap().text().unwrap(), root.join("build/release").to_string_lossy());
-        assert_eq!(options.field("modulesHomeOption").unwrap().text().unwrap(), home.to_string_lossy());
+        assert_eq!(
+            module.field("src_path").unwrap().text().unwrap(),
+            uri(&root.join("code")).unwrap()
+        );
+        assert_eq!(
+            options.field("targetLib").unwrap().text().unwrap(),
+            root.join("build/release").to_string_lossy()
+        );
+        assert_eq!(
+            options.field("modulesHomeOption").unwrap().text().unwrap(),
+            home.to_string_lossy()
+        );
         command.env_remove("CANGJIE_HOME");
         let options = initialization_options(&root, &command).unwrap().unwrap();
-        assert!(Value::parse(&options).unwrap().field("modulesHomeOption").is_none());
+        assert!(
+            Value::parse(&options)
+                .unwrap()
+                .field("modulesHomeOption")
+                .is_none()
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 }

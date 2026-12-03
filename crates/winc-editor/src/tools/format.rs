@@ -47,7 +47,10 @@ impl FormatFile {
     /// 本机工具使用系统临时目录；远端和 WSL 工具的副本留在工具可访问的文件系统中。
     fn new(file: &Path, input: &[u8]) -> std::io::Result<Self> {
         if !winc_backend::is_remote(file) && crate::wsl::locate_here(file).is_none() {
-            let extension = file.extension().and_then(|ext| ext.to_str()).unwrap_or("tmp");
+            let extension = file
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .unwrap_or("tmp");
             let suffix = format!(".{extension}");
             let (path, mut output) = winc_backend::local::create_temporary_with_suffix(
                 &std::env::temp_dir(),
@@ -75,7 +78,9 @@ impl FormatFile {
     fn read(&self) -> std::io::Result<Vec<u8>> {
         let mut file = winc_backend::fs::open(&self.0, 0)?;
         let mut output = Vec::new();
-        file.reader()?.take(MAX_OUTPUT as u64 + 1).read_to_end(&mut output)?;
+        file.reader()?
+            .take(MAX_OUTPUT as u64 + 1)
+            .read_to_end(&mut output)?;
         Ok(output)
     }
 }
@@ -995,7 +1000,11 @@ impl Formatter {
                 .collect::<Vec<_>>()
                 .join(" ");
             let note = t!("format-transcript-note", status = status);
-            let input = if format_file.is_some() { String::new() } else { format!(" < {name}") };
+            let input = if format_file.is_some() {
+                String::new()
+            } else {
+                format!(" < {name}")
+            };
             format!("$ {command}{input}\n{note}\n\n{stderr}")
         };
         // ESLint 不直接输出修复后的内容，见 `eslint_output`。仍有无法自动修复的问题时退出码是 1，
