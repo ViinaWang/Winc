@@ -28,7 +28,7 @@ impl Server {
     }
 }
 
-/// 内置服务器（项，9）。同一语言按表中顺序选取第一个已安装的命令。
+/// 内置服务器（项，10）。同一语言按表中顺序选取第一个已安装的命令。
 ///
 /// 共用服务器的语言列在同一项中。为 Python 保留多个候选，可使用已安装的实现。
 /// basedpyright 与 pyright 的服务器入口没有版本参数，未指定通信方式时报错并以非零状态退出，
@@ -83,6 +83,12 @@ pub const SERVERS: &[Server] = &[
         version: Some(&["--version"]),
     },
     Server {
+        name: "LSPServer",
+        args: &["--enable-log=false"],
+        languages: &["cangjie"],
+        version: None,
+    },
+    Server {
         name: "lua-language-server",
         args: &[],
         languages: &["lua"],
@@ -128,6 +134,8 @@ pub fn root_markers(language: &str) -> &'static [&'static str] {
         "rust" => &["Cargo.toml", "rust-project.json"],
         // gopls 按 `go.work` 加载多模块工作区，没有时按 `go.mod` 加载单个模块。
         "go" => &["go.work", "go.mod"],
+        // cjpm 的包与工作区都由 cjpm.toml 描述。
+        "cangjie" => &["cjpm.toml"],
         // Pyright 系列读取 `pyrightconfig.json` 与 `pyproject.toml` 中的配置；其余为打包
         // 和依赖清单。
         "python" => &[

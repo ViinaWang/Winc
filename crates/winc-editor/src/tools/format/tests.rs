@@ -796,3 +796,19 @@ fn tools_found_in_a_wsl_distro_are_remembered_until_forgotten() {
     formatter.forget_wsl();
     assert_eq!(formatter.wsl_asked("Ubuntu", "ruff"), None);
 }
+
+/// 文件型工具修改的是编辑器内容的副本，不改动尚未保存的原文件。
+#[cfg(unix)]
+#[test]
+fn file_formatter_uses_the_buffer_and_removes_the_copy() {
+    let dir = scratch("file-formatter");
+    let bin = dir.join("bin");
+    fake_tool(&bin, "cjfmt", "tr a-z A-Z < \"$2\" > \"$2.out\" && mv \"$2.out\" \"$2\"");
+    let file = dir.join("main.cj");
+    std::fs::write(&file, "disk").unwrap();
+    let formatted = format(&formatter(&bin), &file, "cjfmt -f {format-file}", "buffer").unwrap();
+    assert_eq!(formatted, "BUFFER");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "disk");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -26,10 +26,13 @@ fn defaults_preserve_python_priority_and_share_language_servers() {
     );
     assert_eq!(language_id("python", Path::new("a.py")), "python");
     assert_eq!(names("latex"), ["texlab"]);
+    assert_eq!(names("cangjie"), ["LSPServer"]);
+    assert_eq!(language_id("cangjie", Path::new("main.cj")), "cangjie");
+    assert_eq!(root_markers("cangjie"), ["cjpm.toml"]);
     assert!(names("text").is_empty());
 }
 
-/// 验证设置中写入的命令带有默认参数，且没有版本参数的只有两个 Pyright 系列的入口。
+/// 验证设置中写入的命令带有默认参数，以及不查询版本的服务器。
 #[test]
 fn servers_spell_their_commands_and_version_queries() {
     let find = |name| SERVERS.iter().find(|server| server.name == name).unwrap();
@@ -53,7 +56,11 @@ fn servers_spell_their_commands_and_version_queries() {
         .collect();
     assert_eq!(
         unversioned,
-        ["basedpyright-langserver", "pyright-langserver"]
+        ["basedpyright-langserver", "pyright-langserver", "LSPServer"]
+    );
+    assert_eq!(
+        find("LSPServer").command_line(),
+        "LSPServer --enable-log=false"
     );
 }
 

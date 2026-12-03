@@ -215,6 +215,13 @@ pub const PRESETS: &[Preset] = &[
         auto: Auto::When(&[Sign::File(".taplo.toml"), Sign::File("taplo.toml")]),
     },
     Preset {
+        name: "cjfmt",
+        task: Task::Format,
+        command: "cjfmt -f {format-file}",
+        languages: &["cangjie"],
+        auto: Auto::Always,
+    },
+    Preset {
         name: "shfmt",
         task: Task::Format,
         command: "shfmt -filename {file}",
