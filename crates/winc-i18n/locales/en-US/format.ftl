@@ -172,6 +172,7 @@ format-install-project-declared = The project’s package.json already declares 
 format-install-add-to-project = Add it as a dev dependency of the project (same version as your team):
 format-install-note-rustfmt = rustfmt comes with the Rust toolchain; if it’s missing, install it with rustup.
 format-install-note-gofmt = gofmt comes with Go.
+format-install-note-cjfmt = Install the Cangjie SDK and set up its environment so cjfmt is on PATH.
 format-install-note-eslint = ESLint is usually installed in the project; this command installs ESLint and creates a configuration file.
 format-install-note-clang-format = Xcode and the Command Line Developer Tools on macOS include clang-format.
 format-install-note-swift-format = Xcode 16 or later and the Command Line Developer Tools include swift-format.

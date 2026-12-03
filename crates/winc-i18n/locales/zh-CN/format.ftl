@@ -156,6 +156,7 @@ format-install-project-declared = 项目的 package.json 已声明此依赖，�
 format-install-add-to-project = 添加为项目的开发依赖（与团队使用同一版本）：
 format-install-note-rustfmt = rustfmt 随 Rust 工具链提供；缺失时可使用 rustup 单独安装。
 format-install-note-gofmt = gofmt 随 Go 提供。
+format-install-note-cjfmt = 安装仓颉 SDK 并配置其环境，使 PATH 中能找到 cjfmt。
 format-install-note-eslint = ESLint 通常安装在项目中；此命令将安装 ESLint 并创建配置文件。
 format-install-note-clang-format = macOS 上的 Xcode 和命令行开发者工具已包含 clang-format。
 format-install-note-swift-format = Xcode 16 及以上版本和命令行开发者工具已包含 swift-format。
