@@ -176,11 +176,25 @@ pub fn create_temporary(
     name: &str,
     private: bool,
 ) -> std::io::Result<(PathBuf, std::fs::File)> {
+    create_temporary_with_suffix(dir, name, private, ".tmp")
+}
+
+/// 与 [`create_temporary`] 相同，文件名以指定的 `suffix` 结束，供要求特定扩展名的工具使用。
+///
+/// # Errors
+///
+/// 与 [`create_temporary`] 相同。
+pub fn create_temporary_with_suffix(
+    dir: &Path,
+    name: &str,
+    private: bool,
+    suffix: &str,
+) -> std::io::Result<(PathBuf, std::fs::File)> {
     use std::hash::{BuildHasher, RandomState};
     use std::io::ErrorKind;
 
-    /// 临时文件名里 `name` 最多占的字节数：255 减去前后加上的 27 字节。
-    const NAME_BYTES: usize = 255 - 27;
+    // 文件名的固定部分为 23 字节，另加后缀。
+    let name_bytes = 255usize.saturating_sub(23 + suffix.len());
 
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -192,7 +206,7 @@ pub fn create_temporary(
     #[cfg(not(unix))]
     let _ = private;
 
-    let mut end = name.len().min(NAME_BYTES);
+    let mut end = name.len().min(name_bytes);
     while !name.is_char_boundary(end) {
         end -= 1;
     }
@@ -201,8 +215,8 @@ pub fn create_temporary(
     let random = RandomState::new();
     let mut last = None;
     for attempt in 0..8u32 {
-        let suffix = random.hash_one((std::process::id(), attempt));
-        let temp = dir.join(format!(".{name}.winc-{suffix:016x}.tmp"));
+        let random_suffix = random.hash_one((std::process::id(), attempt));
+        let temp = dir.join(format!(".{name}.winc-{random_suffix:016x}{suffix}"));
         match options.open(&temp) {
             Ok(file) => return Ok((temp, file)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => last = Some(e),

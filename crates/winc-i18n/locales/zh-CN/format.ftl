@@ -121,6 +121,7 @@ format-no-formatter-installed = 未安装 { $language } 格式化工具（{ $nam
 format-no-range = 「{ $tool }」不支持格式化所选内容
 format-range-reads-file = 「{ $tool }」直接读取磁盘上的文件，不支持格式化所选内容
 format-preset-tool-not-found = 项目使用 { $preset }（{ $reason }），但未找到「{ $tool }」
+format-temp-file = 无法通过临时文件交换内容（{ $error }）
 format-no-permission = 「{ $tool }」无执行权限
 format-spawn-failed = 「{ $tool }」启动失败（{ $error }）
 format-timeout = 「{ $tool }」超过 { $count } 秒未完成。新安装的工具首次运行可能较慢，请重试
