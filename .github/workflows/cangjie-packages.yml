@@ -1,0 +1,332 @@
+name: Cangjie test packages
+
+on:
+  push:
+    branches: [ci/cangjie]
+    paths: [.github/workflows/cangjie-packages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  remote-servers:
+    name: Remote servers
+    # The runner choice is described at the top of this file.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: aarch64-apple-darwin
+          source-sha: ${{ github.sha }}
+      # One job builds every remote server, because a package cannot build the others' targets:
+      # the Linux ones are static and need only Rust's linker, the macOS ones need Apple's SDK.
+      - name: Compile remote servers
+        run: cargo xtask server
+      - name: Check the remote servers
+        run: |
+          for binary in target/remote-server/winc-server-Linux-x86_64 target/remote-server/winc-server-Linux-aarch64; do
+            # ELF: cross-built for Linux and only uploaded to hosts.
+            file -b "$binary" | grep -q '^ELF 64-bit'
+          done
+          darwin=target/remote-server/winc-server-Darwin
+          file -b "$darwin-arm64" | grep -q 'Mach-O 64-bit executable arm64'
+          file -b "$darwin-x86_64" | grep -q 'Mach-O 64-bit executable x86_64'
+          # An empty input ends the server at once; a killed or failed process would not exit 0.
+          "$darwin-arm64" </dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remote-servers
+          path: target/remote-server/winc-server-*
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+  windows-servers:
+    name: Windows remote servers
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: x86_64-pc-windows-msvc
+          source-sha: ${{ github.sha }}
+      # The Windows servers need the MSVC linker, so only a Windows runner can build them.
+      - name: Compile remote servers
+        run: cargo xtask server windows
+      - name: Check the remote servers
+        run: |
+          for binary in target/remote-server/winc-server-Windows-x86_64 target/remote-server/winc-server-Windows-aarch64; do
+            # PE executables start with "MZ".
+            [ "$(head -c 2 "$binary")" = MZ ]
+          done
+          # Windows starts only files named .exe. An empty input ends the server at once; a killed
+          # or failed process would not exit 0.
+          cp target/remote-server/winc-server-Windows-x86_64 "$RUNNER_TEMP/winc-server.exe"
+          "$RUNNER_TEMP/winc-server.exe" </dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: remote-servers-windows
+          path: target/remote-server/winc-server-*
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
+  linux-x64:
+    needs: [remote-servers, windows-servers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: ${{ env.TARGET }}
+          source-sha: ${{ github.sha }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-packages-x86_64-unknown-linux-gnu-${{ hashFiles('release/linux/baseline.env', 'release/linux/baseline.sh') }}
+          cache-on-failure: true
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev desktop-file-utils squashfs-tools patchelf
+      - name: Compile
+        run: |
+          bash release/linux/baseline.sh cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
+          bash release/linux/baseline.sh cargo xtask icons "target/$TARGET/release/bundle/icons"
+      - name: Verify glibc baseline
+        run: bash release/linux/verify-baseline.sh "target/$TARGET/release/winc" "target/$TARGET/release/winc-pty"
+      # The remote servers for every host system ship in every package. The remote-servers and
+      # windows-servers jobs build them once: the macOS ones need Apple's SDK, the Windows ones
+      # need MSVC, and a runner for one platform cannot build the others'.
+      - name: Download remote servers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: remote-servers*
+          merge-multiple: true
+          path: target/remote-server
+      # Artifacts do not keep file modes, and some packages copy the servers as they are.
+      - name: Restore executable bits
+        run: chmod +x target/remote-server/winc-server-*
+      - name: Bundle and verify Arch package
+        run: bash release/linux/arch/package.sh "$TARGET"
+      - name: Bundle and verify RPM package
+        run: bash release/linux/rpm/package.sh "$TARGET"
+      - name: Prepare native packaging tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node release/linux/download-tools.mjs
+      - name: Bundle deb and AppImage
+        env:
+          LINUXDEPLOY_DEBUG_LOG: ${{ runner.temp }}/linuxdeploy.log
+        run: bash release/linux/package.sh "$TARGET"
+      # The signing key is given only to the step that signs: the packaging tools above are
+      # downloaded programs and do not need it.
+      - name: Show linuxdeploy log
+        if: always()
+        run: cat "$RUNNER_TEMP/linuxdeploy.log" 2>/dev/null || echo "(no linuxdeploy log)"
+      - name: Verify AppImage
+        run: |
+          shopt -s nullglob
+          images=(target/"$TARGET"/release/bundle/appimage/*.AppImage)
+          ((${#images[@]} == 1)) || { echo "::error::expected one AppImage"; exit 1; }
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          (cd "$workdir" && "$GITHUB_WORKSPACE/${images[0]}" --appimage-extract >/dev/null 2>&1)
+          test -d "$workdir/squashfs-root/usr/lib"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Linux-x86_64"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Linux-aarch64"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Darwin-arm64"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Darwin-x86_64"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Windows-x86_64"
+          test -f "$workdir/squashfs-root/usr/lib/winc/winc-server-Windows-aarch64"
+          if find "$workdir/squashfs-root/usr/lib" -name 'libwayland*' -print -quit | grep -q .; then
+            echo "::error::AppImage still bundles Wayland libraries"
+            exit 1
+          fi
+      - name: Verify Debian package
+        run: |
+          dpkg-deb --info target/"$TARGET"/release/bundle/deb/*.deb
+          dpkg-deb --contents target/"$TARGET"/release/bundle/deb/*.deb | tee "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/bin/winc-pty "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/bin/winc "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Linux-x86_64 "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Linux-aarch64 "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Darwin-arm64 "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Darwin-x86_64 "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Windows-x86_64 "$RUNNER_TEMP/deb-contents"
+          grep -q ./usr/lib/winc/winc-server-Windows-aarch64 "$RUNNER_TEMP/deb-contents"
+      - name: Install Debian package and verify executable
+        run: |
+          sudo apt-get install -y ./target/"$TARGET"/release/bundle/deb/*.deb
+          winc --version
+          test -x /usr/bin/winc-pty
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cangjie-test-linux-x64
+          path: |
+            target/${{ env.TARGET }}/release/bundle/deb/*.deb
+            target/${{ env.TARGET }}/release/bundle/appimage/*.AppImage
+            target/${{ env.TARGET }}/release/bundle/rpm/*.rpm
+            target/${{ env.TARGET }}/release/bundle/arch/*.pkg.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+
+  macos-arm64:
+    needs: [remote-servers, windows-servers]
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: aarch64-apple-darwin
+      SIGNING_MODE: adhoc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: ${{ env.TARGET }}
+          source-sha: ${{ github.sha }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-packages-aarch64-apple-darwin-${{ hashFiles('release/linux/baseline.env', 'release/linux/baseline.sh') }}
+          cache-on-failure: true
+      - name: Compile
+        run: |
+          cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
+          cargo xtask icons "target/$TARGET/release/bundle/icons"
+      # The remote servers for every host system ship in every package. The remote-servers and
+      # windows-servers jobs build them once: the macOS ones need Apple's SDK, the Windows ones
+      # need MSVC, and a runner for one platform cannot build the others'.
+      - name: Download remote servers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: remote-servers*
+          merge-multiple: true
+          path: target/remote-server
+      # Artifacts do not keep file modes, and some packages copy the servers as they are.
+      - name: Restore executable bits
+        run: chmod +x target/remote-server/winc-server-*
+      - name: Bundle app
+        # The external provider receives an ad-hoc app; local Apple signing is
+        # completed here before either final container is assembled.
+        run: |
+          bash release/macos/package.sh app "$TARGET"
+      - name: Create final DMG
+        run: bash release/macos/package.sh dmg "$TARGET"
+      - name: Verify DMG
+        run: bash release/macos/package.sh verify "$TARGET"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cangjie-test-macos-arm64
+          path: |
+            target/${{ env.TARGET }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-x64:
+    needs: [remote-servers, windows-servers]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      WATCH_TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/build-setup
+        with:
+          target: ${{ env.TARGET }}
+          source-sha: ${{ github.sha }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-packages-x86_64-pc-windows-msvc-${{ hashFiles('release/linux/baseline.env', 'release/linux/baseline.sh') }}
+          cache-on-failure: true
+      # Packaging requires version metadata, not a production update-signing key.
+      - name: Configure unsigned installer metadata
+        run: |
+          node --input-type=module -e 'import {writeFileSync} from "node:fs"; import {version, msiVersion} from "./release/common/config.mjs"; const v = version(); writeFileSync(process.env.RUNNER_TEMP + "/build-config.json", JSON.stringify({version:v,msiVersion:msiVersion(v)}));'
+      - name: Compile
+        run: |
+          cargo build --release --locked --target "$TARGET" -p winc -p winc-pty
+          cargo xtask icons "target/$TARGET/release/bundle/icons"
+      # The remote servers for every host system ship in every package. The remote-servers and
+      # windows-servers jobs build them once: the macOS ones need Apple's SDK, the Windows ones
+      # need MSVC, and a runner for one platform cannot build the others'.
+      - name: Download remote servers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: remote-servers*
+          merge-multiple: true
+          path: target/remote-server
+      # Artifacts do not keep file modes, and some packages copy the servers as they are.
+      - name: Restore executable bits
+        run: chmod +x target/remote-server/winc-server-*
+      # The file watcher runs inside WSL distributions. It is static and has no C code, so the
+      # linker bundled with Rust is enough to build it on Windows.
+      - name: Compile WSL file watcher
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+        run: |
+          rustup target add "$WATCH_TARGET"
+          cargo build --release --locked --target "$WATCH_TARGET" -p winc-watch
+      - name: Fetch console host
+        shell: pwsh
+        run: ./release/windows/conpty.ps1 -Destination "target/$env:TARGET/release" -Target $env:TARGET
+      - name: Install native packaging tools
+        shell: pwsh
+        run: |
+          choco install nsis --version=3.11 --allow-downgrade --yes --no-progress
+          choco install wixtoolset --version=3.14.1 --allow-downgrade --yes --no-progress
+      - name: Bundle NSIS and MSI installers
+        run: |
+          pwsh -NoProfile -File release/windows/package.ps1 -Phase installers -Target "$TARGET"
+      - name: Package portable
+        shell: pwsh
+        run: ./release/windows/package.ps1 -Phase portable -Target $env:TARGET
+      - name: Verify installers and native updates
+        shell: pwsh
+        run: ./release/windows/verify.ps1 -Target $env:TARGET
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cangjie-test-windows-x64
+          path: |
+            target/${{ env.TARGET }}/release/bundle/nsis/*.exe
+            target/${{ env.TARGET }}/release/bundle/msi/*.msi
+            target/${{ env.TARGET }}/release/bundle/portable/*.zip
+          if-no-files-found: error
+          compression-level: 0
