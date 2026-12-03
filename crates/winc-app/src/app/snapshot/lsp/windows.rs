@@ -41,6 +41,7 @@ fn workspace(name: &str) -> Workspace {
     let key = ServerKey {
         root: dir.clone(),
         program: script,
+        profile: winc_lsp::ServerProfile::Standard,
         args: vec![uri.into(), trace.clone().into_os_string(), "every".into()],
     };
     Workspace {

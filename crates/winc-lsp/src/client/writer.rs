@@ -1,6 +1,5 @@
 //! 发送协议消息并管理进程。阻塞读取标准错误并按需等待时限，使阻塞写入不会妨碍关闭进程。
 
-mod cangjie;
 mod interactive;
 
 use std::fmt::Write as _;
@@ -9,6 +8,7 @@ use std::path::Path;
 use std::process::ExitStatus;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 
+use crate::server::Initialization;
 use crate::transport::{self, Process};
 use crate::{SyncKind, file_uri, json};
 
@@ -38,7 +38,7 @@ const DRAIN_WAIT: Duration = Duration::from_millis(200);
 /// 准备或启动进程、创建线程、传输消息或关闭连接失败时返回错误。
 pub(super) fn process(
     root: PathBuf,
-    command: impl FnOnce() -> io::Result<Command>,
+    command: impl FnOnce() -> io::Result<(Command, Initialization)>,
     send: Sender<Input>,
     recv: &Receiver<Input>,
     shared: &Arc<Shared>,
@@ -48,17 +48,16 @@ pub(super) fn process(
     if lock(&shared.state).stopping {
         return Ok(());
     }
-    let mut command = command()?;
+    let (mut command, initialization) = command()?;
     if lock(&shared.state).stopping {
         return Ok(());
     }
-    let cangjie = cangjie::is_server(&command);
-    let options = if cangjie {
-        cangjie::initialization_options(&root, &command)?
-    } else {
-        None
-    };
-    let initialize = initialize(&uri, &folder, !cangjie, options.as_deref());
+    let initialize = initialize(
+        &uri,
+        &folder,
+        initialization.diagnostic_versions,
+        initialization.options.as_deref(),
+    );
     let mut process = Process::spawn(command.current_dir(&root))?;
     lock(&shared.state).pid = Some(process.0.id());
     let stdin = process

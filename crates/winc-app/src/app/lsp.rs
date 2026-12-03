@@ -45,6 +45,8 @@ pub struct ServerKey {
     pub(crate) program: PathBuf,
     /// 启动参数。
     pub(crate) args: Vec<OsString>,
+    /// 初始化方式也是服务器身份的一部分。
+    pub(crate) profile: winc_lsp::ServerProfile,
 }
 
 impl ServerKey {
@@ -217,6 +219,7 @@ impl App {
                         root,
                         program: PathBuf::from(command.get_program()),
                         args: command.get_args().map(OsString::from).collect(),
+                        profile: winc_lsp::ServerProfile::for_language(language),
                     })
                 });
             Probe {

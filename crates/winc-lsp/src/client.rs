@@ -19,7 +19,7 @@ use ropey::Rope;
 
 use crate::{
     Capabilities, Change, Completion, CompletionItem, CompletionTrigger, Diagnostics, Hover,
-    Location, LogMessage, Position, Progress, RpcError,
+    Location, LogMessage, Position, Progress, RpcError, ServerProfile,
 };
 
 /// 初始化握手的最长等待时间（15 秒），从创建客户端时算起。
@@ -165,6 +165,7 @@ impl Client {
     /// 创建后台线程失败时返回错误。命令准备或启动失败通过停止事件返回。
     pub fn start(
         root: PathBuf,
+        profile: ServerProfile,
         command: impl FnOnce() -> io::Result<Command> + Send + 'static,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> io::Result<Self> {
@@ -174,7 +175,13 @@ impl Client {
         std::thread::Builder::new()
             .name("winc-lsp-writer".into())
             .spawn(move || {
-                let result = writer::process(root, command, send, &recv, &shared);
+                let prepare_root = root.clone();
+                let prepare = move || {
+                    let command = command()?;
+                    let initialization = profile.initialization(&prepare_root, &command)?;
+                    Ok((command, initialization))
+                };
+                let result = writer::process(root, prepare, send, &recv, &shared);
                 shared.finish(result.err().map(|error| error.to_string()));
             })?;
         Ok(client)

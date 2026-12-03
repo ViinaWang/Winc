@@ -177,6 +177,7 @@ impl Hub {
             server.live()
                 && other.program == key.program
                 && other.args == key.args
+                && other.profile == key.profile
                 && path.starts_with(&other.root)
         });
         let deepest = found.max_by_key(|(other, _)| other.root.components().count());
@@ -677,6 +678,7 @@ fn spawn(key: &ServerKey, wake: u64, launch: &Launch) -> Result<Client, String> 
     let args = key.args.clone();
     Client::start(
         key.root.clone(),
+        key.profile,
         move || {
             let mut command = shell.command(&program);
             command.args(args);

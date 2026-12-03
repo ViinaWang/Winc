@@ -12,11 +12,6 @@ use toml_edit::DocumentMut;
 
 use crate::{file_uri, json};
 
-/// 官方 SDK 的服务器程序（Windows 的扩展名不参与比较）。
-pub(super) fn is_server(command: &Command) -> bool {
-    Path::new(command.get_program()).file_stem() == Some("LSPServer".as_ref())
-}
-
 /// 从 SDK 环境和项目清单构造初始化参数。目前支持普通单模块项目。
 /// 没有清单时沿用服务器的默认包模式。
 pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Result<Option<String>> {
