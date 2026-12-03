@@ -219,7 +219,7 @@ pub const PRESETS: &[Preset] = &[
         task: Task::Format,
         command: "cjfmt -f {format-file}",
         languages: &["cangjie"],
-        auto: Auto::Always,
+        auto: Auto::Installed,
     },
     Preset {
         name: "shfmt",

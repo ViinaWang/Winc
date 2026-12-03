@@ -74,6 +74,7 @@ LangString OpenFolderVerb ${LANG_SIMPCHINESE} "在 Winc 中打开"
   !insertmacro ${Action} C c
   !insertmacro ${Action} CC c
   !insertmacro ${Action} CFG config
+  !insertmacro ${Action} CJ code
   !insertmacro ${Action} CJS javascript
   !insertmacro ${Action} CL code
   !insertmacro ${Action} CLJ code

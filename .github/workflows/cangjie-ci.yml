@@ -31,6 +31,27 @@ jobs:
           name: generated-patch
           path: generated.patch
 
+  publish-generated:
+    needs: generate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: a3dc696c5d490429e8111b01edfce68cbea73a11
+      - uses: actions/download-artifact@v8
+        with:
+          name: generated-patch
+      - name: Commit generated language data to the feature branch
+        run: |
+          if [ ! -s generated.patch ]; then exit 0; fi
+          git apply --index generated.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: regenerate syntax tables and snapshots'
+          git push origin HEAD:refs/heads/feat/cangjie
+
   build-test:
     needs: generate
     strategy:
