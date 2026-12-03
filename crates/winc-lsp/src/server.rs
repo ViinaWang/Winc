@@ -218,6 +218,7 @@ pub fn root_for(
 /// - Rust：最近的、未在 `exclude` 中排除该包的 Cargo 工作区根目录；不在工作区中时取最近的清单。
 ///   外层只是普通包的清单不算：其中嵌套的独立工作区仍各自成根。
 /// - Go：最近的 `go.work` 所在目录；没有时取最外层的 `go.mod`，同一服务器可加载其下各模块。
+/// - 仓颉：最近的 cjpm 清单（当前初始化按单模块处理）。
 /// - 其余语言取最外层：单体仓库的子项目共用顶层的配置与依赖。
 fn choose_root<'a>(language: &str, marked: &[&'a Path]) -> Option<&'a Path> {
     match language {
@@ -234,6 +235,7 @@ fn choose_root<'a>(language: &str, marked: &[&'a Path]) -> Option<&'a Path> {
         "go" => (marked.iter().find(|dir| dir.join("go.work").is_file()))
             .or(marked.last())
             .copied(),
+        "cangjie" => marked.first().copied(),
         _ => marked.last().copied(),
     }
 }

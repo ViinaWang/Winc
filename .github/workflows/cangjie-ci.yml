@@ -19,8 +19,32 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
+  format-source:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 079adeade9dad99ee725e0c9a66819adac36a448
+      - run: rustup toolchain install
+      - run: cargo fmt --all
+      - name: Commit formatting changes
+        id: source
+        run: |
+          git add -u
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'style: format Cangjie refactoring'
+            git push origin HEAD:refs/heads/feat/cangjie
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build-test:
-    needs: sdk-smoke
+    needs: [format-source, sdk-smoke]
     if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
     strategy:
       fail-fast: false
@@ -31,7 +55,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
         with:
-          ref: 6af90f9dba955cef9201342c5a66790809f02077
+          ref: ${{ needs.format-source.outputs.source }}
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
@@ -138,11 +162,12 @@ jobs:
           if-no-files-found: error
 
   sdk-smoke:
+    needs: format-source
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 6af90f9dba955cef9201342c5a66790809f02077
+          ref: ${{ needs.format-source.outputs.source }}
           path: winc
       - uses: actions/checkout@v7
         with:

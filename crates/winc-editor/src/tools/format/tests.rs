@@ -850,3 +850,20 @@ fn file_formatter_preserves_extension_and_passes_line_range() {
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+
+/// 本机临时副本不在项目中，失败或正常结束时都按作用域删除。
+#[test]
+fn file_formatter_copy_lives_outside_the_project() {
+    let dir = scratch("file-formatter-temp");
+    let file = dir.join("main.cj");
+    let temp = FormatFile::new(&file, b"buffer").unwrap();
+    assert_eq!(temp.0.extension().unwrap(), "cj");
+    assert_eq!(temp.0.parent(), Some(std::env::temp_dir().as_path()));
+    assert_eq!(temp.read().unwrap(), b"buffer");
+    let path = temp.0.clone();
+    drop(temp);
+    assert!(!path.exists());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}

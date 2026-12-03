@@ -43,12 +43,17 @@ pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Resu
         .unwrap_or("target");
     let home = command
         .get_envs()
-        .find_map(|(key, value)| (key == "CANGJIE_HOME").then_some(value).flatten())
-        .map(std::ffi::OsStr::to_owned)
-        .or_else(|| std::env::var_os("CANGJIE_HOME"));
+        .find(|(key, _)| {
+            if cfg!(windows) {
+                key.eq_ignore_ascii_case("CANGJIE_HOME")
+            } else {
+                *key == "CANGJIE_HOME"
+            }
+        })
+        .and_then(|(_, value)| value);
     let mut out = String::from(r#"{"multiModuleOption":{"#);
     json::string(&mut out, &uri(root)?);
-    out.push_str(r#": {"name":"#);
+    out.push_str(r#":{"name":"#);
     json::string(&mut out, name);
     out.push_str(r#","src_path":"#);
     json::string(&mut out, &uri(&root.join(src))?);
@@ -59,7 +64,7 @@ pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Resu
     );
     out.push_str(r#","conditionCompileOption":{},"singleConditionCompileOption":{},"conditionCompilePaths":[],"telemetryOption":false"#);
     if let Some(home) = home {
-        let home = Path::new(&home);
+        let home = Path::new(home);
         for (key, path) in [
             ("modulesHomeOption", home.to_path_buf()),
             ("stdLibPathOption", home.join("lib/src")),
@@ -75,4 +80,36 @@ pub(super) fn initialization_options(root: &Path, command: &Command) -> io::Resu
 
 fn uri(path: &Path) -> io::Result<String> {
     file_uri(path).ok_or_else(|| io::Error::other("Invalid Cangjie module path"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json::Value;
+
+    /// 模块名、目录和 SDK 路径都取自清单及实际命令的环境。
+    #[test]
+    fn project_options_follow_manifest_and_command_environment() {
+        let root = std::env::temp_dir().join(format!("winc-cangjie-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("cjpm.toml"),
+            "[package]\nname = \"demo\"\nsrc-dir = \"code\"\ntarget-dir = \"build\"\n",
+        ).unwrap();
+        let home = root.join("sdk");
+        let mut command = Command::new("LSPServer");
+        command.env_clear().env("CANGJIE_HOME", &home);
+        let options = initialization_options(&root, &command).unwrap().unwrap();
+        let options = Value::parse(&options).unwrap();
+        let modules = options.field("multiModuleOption").unwrap();
+        let module = modules.field(&uri(&root).unwrap()).unwrap();
+        assert_eq!(module.field("name").unwrap().text().unwrap(), "demo");
+        assert_eq!(module.field("src_path").unwrap().text().unwrap(), uri(&root.join("code")).unwrap());
+        assert_eq!(options.field("targetLib").unwrap().text().unwrap(), root.join("build/release").to_string_lossy());
+        assert_eq!(options.field("modulesHomeOption").unwrap().text().unwrap(), home.to_string_lossy());
+        command.env_remove("CANGJIE_HOME");
+        let options = initialization_options(&root, &command).unwrap().unwrap();
+        assert!(Value::parse(&options).unwrap().field("modulesHomeOption").is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

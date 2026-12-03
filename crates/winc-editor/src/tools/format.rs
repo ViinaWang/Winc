@@ -15,6 +15,7 @@ pub use tools::{Auto, PRESETS, Preset, Survey, presets, presets_for};
 
 use std::borrow::Cow;
 use std::ffi::OsString;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,21 +33,33 @@ use crate::document::content::Content;
 use crate::tools::shell::process::{self, MAX_OUTPUT, RunError};
 use crate::tools::shell::{Shell, is_executable};
 use crate::{Document, display_name};
+use command::FORMAT_FILE;
 use fragment::Fragment;
 use tools::Detected;
 
 /// `ESLint` 的这个参数使它输出 JSON 报告而不是修好的全文。
 const ESLINT_DRY_RUN: &str = "--fix-dry-run";
 
-/// 文件型格式化工具的输入和输出路径：作为独立参数传入编辑器内容的临时副本。
-const FORMAT_FILE: &str = "{format-file}";
-
 /// 格式化期间保留临时副本，命令结束后删除。
 struct FormatFile(PathBuf);
 
 impl FormatFile {
-    /// 在原文件目录中创建同扩展名的副本，保留文件类型及工具的相对路径语义。
+    /// 本机工具使用系统临时目录；远端和 WSL 工具的副本留在工具可访问的文件系统中。
     fn new(file: &Path, input: &[u8]) -> std::io::Result<Self> {
+        if !winc_backend::is_remote(file) && crate::wsl::locate_here(file).is_none() {
+            let extension = file.extension().and_then(|ext| ext.to_str()).unwrap_or("tmp");
+            let suffix = format!(".{extension}");
+            let (path, mut output) = winc_backend::local::create_temporary_with_suffix(
+                &std::env::temp_dir(),
+                "format",
+                true,
+                &suffix,
+            )?;
+            let temp = Self(path);
+            output.write_all(input)?;
+            return Ok(temp);
+        }
+
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
@@ -58,21 +71,29 @@ impl FormatFile {
         Ok(Self(path))
     }
 
-    /// 返回工具所在系统中的路径。
-    fn native(&self) -> PathBuf {
-        if let Some(place) = crate::wsl::locate_here(&self.0) {
-            PathBuf::from(place.path)
-        } else if winc_backend::is_remote(&self.0) {
-            PathBuf::from(winc_backend::native_lossy(&self.0).into_owned())
-        } else {
-            self.0.clone()
-        }
+    /// 与管道输出使用相同的长度上限。
+    fn read(&self) -> std::io::Result<Vec<u8>> {
+        let mut file = winc_backend::fs::open(&self.0, 0)?;
+        let mut output = Vec::new();
+        file.reader()?.take(MAX_OUTPUT as u64 + 1).read_to_end(&mut output)?;
+        Ok(output)
     }
 }
 
 impl Drop for FormatFile {
     fn drop(&mut self) {
         let _ = winc_backend::fs::remove_file(&self.0);
+    }
+}
+
+/// 返回工具所在系统中的路径。
+fn native_path(file: &Path) -> PathBuf {
+    if let Some(place) = crate::wsl::locate_here(file) {
+        PathBuf::from(place.path)
+    } else if winc_backend::is_remote(file) {
+        PathBuf::from(winc_backend::native_lossy(file).into_owned())
+    } else {
+        file.to_owned()
     }
 }
 
@@ -840,11 +861,7 @@ impl Formatter {
         // 发行版内的工具只接受发行版内的路径，远端主机上的工具只接受那台主机上的路径。
         let remote = winc_backend::is_remote(&plan.file);
         let place = crate::wsl::locate_here(&plan.file);
-        let file = match &place {
-            Some(place) => PathBuf::from(&place.path),
-            None if remote => PathBuf::from(winc_backend::native_lossy(&plan.file).into_owned()),
-            None => plan.file.clone(),
-        };
+        let file = native_path(&plan.file);
         let dir = plan.file.parent().unwrap_or(Path::new("/"));
         let edition = plan
             .args
@@ -871,12 +888,14 @@ impl Formatter {
             .any(|arg| arg == FORMAT_FILE)
             .then(|| FormatFile::new(&plan.file, &input))
             .transpose()
-            .map_err(|error| FormatError::Failed(error.to_string()))?;
+            .map_err(|error| {
+                FormatError::Failed(t!("format-temp-file", error = error.to_string()))
+            })?;
         let args: Vec<_> = plan.args[1..]
             .iter()
             .chain(&range_args)
             .map(|arg| match &format_file {
-                Some(temp) if arg == FORMAT_FILE => temp.native().into_os_string(),
+                Some(temp) if arg == FORMAT_FILE => native_path(&temp.0).into_os_string(),
                 _ => command::expand(arg, &file, edition.as_deref()),
             })
             .collect();
@@ -976,7 +995,8 @@ impl Formatter {
                 .collect::<Vec<_>>()
                 .join(" ");
             let note = t!("format-transcript-note", status = status);
-            format!("$ {command} < {name}\n{note}\n\n{stderr}")
+            let input = if format_file.is_some() { String::new() } else { format!(" < {name}") };
+            format!("$ {command}{input}\n{note}\n\n{stderr}")
         };
         // ESLint 不直接输出修复后的内容，见 `eslint_output`。仍有无法自动修复的问题时退出码是 1，
         // 不算失败。按参数 `--fix-dry-run` 识别，而不是按程序名：项目里的路径是
@@ -997,12 +1017,20 @@ impl Formatter {
                 output: transcript(),
             });
         }
-        let stdout = match &format_file {
-            Some(temp) => winc_backend::fs::read(&temp.0)
-                .map_err(|error| FormatError::Failed(error.to_string()))?,
+        let result = match &format_file {
+            Some(temp) => temp.read().map_err(|error| {
+                FormatError::Failed(t!("format-temp-file", error = error.to_string()))
+            })?,
             None => output.stdout,
         };
-        if stdout.is_empty() && !old.is_empty() {
+        if result.len() > MAX_OUTPUT {
+            return Err(FormatError::Failed(t!(
+                "format-output-too-large",
+                tool = tool.as_str(),
+                size = MAX_OUTPUT >> 20
+            )));
+        }
+        if result.is_empty() && !old.is_empty() {
             let message = t!("format-no-output", tool = tool.as_str());
             return Err(if stderr.trim().is_empty() {
                 FormatError::Failed(message)
@@ -1013,7 +1041,7 @@ impl Formatter {
                 }
             });
         }
-        let Ok(formatted) = String::from_utf8(stdout) else {
+        let Ok(formatted) = String::from_utf8(result) else {
             let message = t!("format-output-not-utf8", tool = tool.as_str());
             return Err(FormatError::Failed(message));
         };
