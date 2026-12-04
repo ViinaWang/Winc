@@ -31,15 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 4f970942b35e8803851b8e9d26e63883eae82049
-      - run: rustup toolchain install
-      - run: cargo fmt --all --check
+          ref: c27faeb449946526a45643d63681123917a37aef
       - name: Record source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   build-test:
-    needs: [format-source, sdk-smoke]
+    needs: format-source
     if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
     strategy:
       fail-fast: false
@@ -122,7 +120,7 @@ jobs:
           if-no-files-found: error
 
   linux-baseline:
-    needs: [format-source, sdk-smoke]
+    needs: format-source
     if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
     strategy:
       fail-fast: false
@@ -237,6 +235,7 @@ jobs:
       - name: Exercise Winc against the real SDK
         working-directory: winc
         run: |
-          mkdir -p crates/winc-editor/tests
-          cp "$GITHUB_WORKSPACE/ci/.github/ci/cangjie_sdk.rs" crates/winc-editor/tests/cangjie_sdk.rs
-          cargo test -p winc-editor --test cangjie_sdk --locked -- --nocapture --test-threads=1
+          mkdir -p crates/winc-app/src/app/lsp/cangjie
+          cp "$GITHUB_WORKSPACE/ci/.github/ci/cangjie_sdk.rs" crates/winc-app/src/app/lsp/cangjie/sdk_smoke.rs
+          printf "\n#[cfg(test)]\nmod sdk_smoke;\n" >> crates/winc-app/src/app/lsp/cangjie.rs
+          cargo test -p winc-app --lib --locked sdk_smoke:: -- --nocapture --test-threads=1

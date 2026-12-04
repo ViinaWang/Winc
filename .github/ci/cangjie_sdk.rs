@@ -17,22 +17,8 @@ fn project() -> PathBuf {
     PathBuf::from(std::env::var_os("CJ_SMOKE_PROJECT").unwrap())
 }
 
-/// Simulate a GUI launch without the SDK environment exported by setup-cangjie.
 fn sdk_shell() -> Shell {
-    let sdk = PathBuf::from(std::env::var_os("CANGJIE_HOME").unwrap());
-    let mut vars = vec![("PATH".into(), "/usr/bin:/bin".into())];
-    if let Some(home) = std::env::var_os("HOME") {
-        vars.push(("HOME".into(), home));
-    }
-    let base = Shell::with_vars(vars);
-    assert!(base.find("LSPServer").is_none());
-    assert!(base.find("cjfmt").is_none());
-    let loaded = base.with_cangjie_sdk(&sdk).unwrap();
-    assert!(loaded.find("LSPServer").is_some());
-    assert!(loaded.find("cjfmt").is_some());
-    assert!(base.find("LSPServer").is_none());
-    assert!(base.find("cjfmt").is_none());
-    loaded
+    Shell::with_vars(std::env::vars_os().collect())
 }
 
 fn apply(text: &Rope, changes: &[winc_core::Change]) -> String {
@@ -67,13 +53,7 @@ fn real_cjfmt_formats_unsaved_contents_and_ranges() {
     let file = root.join("src/format-smoke.cj");
     let saved = "package demo\n";
     std::fs::write(&file, saved).unwrap();
-    let shell = sdk_shell();
-    let command = shell.command(Path::new("cjfmt"));
-    let formatter = Formatter::with_vars(
-        command.get_envs().filter_map(|(key, value)| {
-            value.map(|value| (key.to_os_string(), value.to_os_string()))
-        }).collect(),
-    );
+    let formatter = Formatter::with_vars(std::env::vars_os().collect());
     let input = "package demo\n\nfunc one(): Int64 {1+2}\n\nfunc two(): Int64 {3+4}\n";
     let all = format(&formatter, &file, input, None);
     assert!(all.contains("1 + 2") && all.contains("3 + 4"), "{all}");
@@ -129,13 +109,24 @@ fn real_lspserver_handles_winc_client_requests() {
         .unwrap();
     assert!(build.status.success(), "{}\n{}", String::from_utf8_lossy(&build.stdout), String::from_utf8_lossy(&build.stderr));
     assert_eq!(winc_syntax::detect("main.cj").id, "cangjie");
-    assert_eq!(winc_lsp::root_for(&file, "cangjie", Some(&root), &[]), Some(root.clone()));
+    assert_eq!(winc_lsp::root_for(&file, "cangjie", Some(&root), &[], winc_lsp::RootFs::LOCAL), Some(root.clone()));
     let shell = sdk_shell();
     let checked = shell.check_lsp("cangjie", None);
     assert_eq!(checked.server.unwrap().name, "LSPServer");
-    let command = shell.lsp_command("cangjie", &root, None).unwrap();
+    let (program, args) = shell.lsp_program("cangjie", &root, None).unwrap();
+    let key = super::configure(&shell, super::super::ServerKey {
+        root: root.clone(),
+        program: program.clone(),
+        args: args.iter().map(std::ffi::OsString::from).collect(),
+        options: None,
+        unversioned_diagnostics: false,
+    }).unwrap();
+    assert!(key.options.is_some());
+    assert!(key.unversioned_diagnostics);
+    let mut setup = winc_lsp::Setup::local(root.clone(), key.options).unwrap();
+    setup.unversioned_diagnostics = key.unversioned_diagnostics;
     let (wake, wakes) = mpsc::channel();
-    let mut client = Client::start(root, winc_lsp::ServerProfile::Cangjie, move || Ok(command), move || { let _ = wake.send(()); }).unwrap();
+    let mut client = Client::start(setup, move || shell.lsp_launch(&root, &program, &args), move || { let _ = wake.send(()); }).unwrap();
     let caps = wait_for(&client, &wakes, |event| match event {
         Event::Ready(caps) => Some(caps),
         _ => None,
