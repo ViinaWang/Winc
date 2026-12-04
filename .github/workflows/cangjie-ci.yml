@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: c27faeb449946526a45643d63681123917a37aef
+          ref: 109cf025e9d7426249af53dde62000955506c1ae
       - name: Record source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
