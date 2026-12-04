@@ -2,7 +2,6 @@
 //! 缺少标记时的失败。
 
 use super::*;
-#[cfg(unix)]
 use crate::test_util::scratch;
 #[cfg(unix)]
 use crate::tools::format::tests::{TOOL_TIMEOUT, fake_tool};

@@ -36,8 +36,7 @@ pub(super) fn configure(shell: &Shell, mut key: ServerKey) -> Result<ServerKey, 
     Ok(key)
 }
 
-/// SDK 环境由用户的登录 shell 提供；找不到 CANGJIE_HOME 时按官方 SDK 的 tools/bin 布局查找。
-/// 不执行安装目录或项目中的环境脚本。
+/// 优先使用 `Shell` 环境中的 `CANGJIE_HOME`；否则按官方 SDK 的 `tools/bin` 布局查找。
 fn sdk_home(shell: &Shell, root: &Path, program: &Path) -> Option<PathBuf> {
     if LspPlace::of(root) == LspPlace::Local {
         let command = shell.command(program);
