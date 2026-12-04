@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 380ceed6aca17d05670fe5180c4c8014525b36dd
+          ref: 0c1b52891ab763a505dd68f7ff6c535a1ceb0469
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - name: Record source commit
