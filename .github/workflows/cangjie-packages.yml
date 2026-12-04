@@ -1,9 +1,8 @@
 name: Cangjie test packages
 
+# This workflow packages the historical CI branch itself, not the PR source.
+# Run explicitly only when those legacy packages are needed.
 on:
-  push:
-    branches: [ci/cangjie]
-    paths: [.github/workflows/cangjie-packages.yml]
   workflow_dispatch:
 
 permissions:
