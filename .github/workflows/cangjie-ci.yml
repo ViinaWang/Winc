@@ -16,8 +16,8 @@ on:
       macos_runner:
         description: GitHub-hosted macOS image for validation
         type: choice
-        options: [macos-15, macos-26]
-        default: macos-15
+        options: [both, macos-15, macos-26]
+        default: both
 
 permissions:
   contents: read
@@ -49,12 +49,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The macOS-only mode avoids starting unrelated builds while checking
-        # the alternate standard ARM64 runner.
+        # Full verification covers both standard Apple Silicon images.
+        # Manual macOS-only runs may select one image to retry.
         os: >-
           ${{ fromJSON((inputs.macos_only || contains(github.event.head_commit.message, '[macos-ci]'))
-          && format('["{0}"]', inputs.macos_runner || 'macos-15')
-          || format('["ubuntu-24.04","windows-2022","{0}"]', inputs.macos_runner || 'macos-15')) }}
+          && (inputs.macos_runner == 'macos-15' && '["macos-15"]'
+          || inputs.macos_runner == 'macos-26' && '["macos-26"]'
+          || '["macos-15","macos-26"]')
+          || '["ubuntu-24.04","windows-2022","macos-15","macos-26"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - run: git config --global core.autocrlf false
