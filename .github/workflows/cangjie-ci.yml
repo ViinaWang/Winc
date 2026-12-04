@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 109cf025e9d7426249af53dde62000955506c1ae
+          ref: ec2551ac082dfcf02ec225ead63f203eceb3b641
       - name: Record source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -254,4 +254,16 @@ jobs:
           mkdir -p crates/winc-app/src/app/lsp/cangjie
           cp "$GITHUB_WORKSPACE/ci/.github/ci/cangjie_sdk.rs" crates/winc-app/src/app/lsp/cangjie/sdk_smoke.rs
           printf "\n#[cfg(test)]\nmod sdk_smoke;\n" >> crates/winc-app/src/app/lsp/cangjie.rs
-          cargo test -p winc-app --lib --locked sdk_smoke:: -- --nocapture --test-threads=1
+          # Verify that an explicitly selected SDK also works without the global
+          # SDK environment installed by setup-cangjie.
+          sdk="${CANGJIE_HOME:?Cangjie SDK home is missing}"
+          test -f "$sdk/envsetup.sh"
+          IFS=: read -ra paths <<< "$PATH"
+          clean_path=""
+          for dir in "${paths[@]}"; do
+            case "$dir" in "$sdk"|"$sdk"/*) continue;; esac
+            clean_path="${clean_path:+$clean_path:}$dir"
+          done
+          env -u CANGJIE_HOME -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
+            PATH="$clean_path" TERM=dumb CJ_SMOKE_SDK="$sdk" \
+            cargo test -p winc-app --lib --locked sdk_smoke:: -- --nocapture --test-threads=1

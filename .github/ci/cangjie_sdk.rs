@@ -17,8 +17,13 @@ fn project() -> PathBuf {
     PathBuf::from(std::env::var_os("CJ_SMOKE_PROJECT").unwrap())
 }
 
+fn sdk_root() -> PathBuf {
+    assert!(std::env::var_os("CANGJIE_HOME").is_none());
+    PathBuf::from(std::env::var_os("CJ_SMOKE_SDK").unwrap())
+}
+
 fn sdk_shell() -> Shell {
-    Shell::with_vars(std::env::vars_os().collect())
+    Shell::with_cangjie_sdk(sdk_root())
 }
 
 fn apply(text: &Rope, changes: &[winc_core::Change]) -> String {
@@ -53,7 +58,7 @@ fn real_cjfmt_formats_unsaved_contents_and_ranges() {
     let file = root.join("src/format-smoke.cj");
     let saved = "package demo\n";
     std::fs::write(&file, saved).unwrap();
-    let formatter = Formatter::with_vars(std::env::vars_os().collect());
+    let formatter = Formatter::with_cangjie_sdk(sdk_root());
     let input = "package demo\n\nfunc one(): Int64 {1+2}\n\nfunc two(): Int64 {3+4}\n";
     let all = format(&formatter, &file, input, None);
     assert!(all.contains("1 + 2") && all.contains("3 + 4"), "{all}");
@@ -102,7 +107,9 @@ fn real_lspserver_handles_winc_client_requests() {
     let helper = root.join("src/helpers.cj");
     std::fs::write(&helper, "package demo\n\nfunc twice(n: Int64): Int64 {\n    n * 2\n}\n").unwrap();
     let helper_uri = winc_lsp::file_uri(&helper).unwrap();
-    let build = std::process::Command::new("cjpm")
+    let shell = sdk_shell();
+    let cjpm = shell.find("cjpm").expect("SDK should provide cjpm");
+    let build = shell.command(&cjpm)
         .arg("build")
         .current_dir(&root)
         .output()
@@ -110,7 +117,6 @@ fn real_lspserver_handles_winc_client_requests() {
     assert!(build.status.success(), "{}\n{}", String::from_utf8_lossy(&build.stdout), String::from_utf8_lossy(&build.stderr));
     assert_eq!(winc_syntax::detect("main.cj").id, "cangjie");
     assert_eq!(winc_lsp::root_for(&file, "cangjie", Some(&root), &[], winc_lsp::RootFs::LOCAL), Some(root.clone()));
-    let shell = sdk_shell();
     let checked = shell.check_lsp("cangjie", None);
     assert_eq!(checked.server.unwrap().name, "LSPServer");
     let (program, args) = shell.lsp_program("cangjie", &root, None).unwrap();
