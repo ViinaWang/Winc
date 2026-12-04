@@ -9,6 +9,10 @@ on:
         description: Run full cross-platform verification and Release builds
         type: boolean
         default: true
+      macos_only:
+        description: Run only the macOS verification job
+        type: boolean
+        default: false
       macos_runner:
         description: GitHub-hosted macOS image for validation
         type: choice
@@ -38,13 +42,19 @@ jobs:
 
   build-test:
     needs: format-source
-    if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.full || inputs.macos_only))
+      || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[full-ci]')
+      || contains(github.event.head_commit.message, '[macos-ci]')))
     strategy:
       fail-fast: false
       matrix:
-        # Try the alternate standard ARM64 image while macos-26 jobs are
-        # repeatedly cancelled before a runner is assigned.
-        os: [ubuntu-24.04, windows-2022, "${{ inputs.macos_runner || 'macos-15' }}"]
+        # The macOS-only mode avoids starting unrelated builds while checking
+        # the alternate standard ARM64 runner.
+        os: >-
+          ${{ fromJSON((inputs.macos_only || contains(github.event.head_commit.message, '[macos-ci]'))
+          && format('["{0}"]', inputs.macos_runner || 'macos-15')
+          || format('["ubuntu-24.04","windows-2022","{0}"]', inputs.macos_runner || 'macos-15')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - run: git config --global core.autocrlf false
@@ -121,7 +131,10 @@ jobs:
 
   linux-baseline:
     needs: format-source
-    if: (github.event_name == 'workflow_dispatch' && inputs.full) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]'))
+    if: >-
+      !inputs.macos_only && !contains(github.event.head_commit.message, '[macos-ci]')
+      && ((github.event_name == 'workflow_dispatch' && inputs.full)
+      || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-ci]')))
     strategy:
       fail-fast: false
       matrix:
@@ -174,6 +187,7 @@ jobs:
 
   sdk-smoke:
     needs: format-source
+    if: ${{ !inputs.macos_only && !contains(github.event.head_commit.message, '[macos-ci]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
