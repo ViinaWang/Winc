@@ -431,6 +431,8 @@ pub struct Config {
     ///
     /// 第一项为主服务器：只能取一个结果的请求先交给它。
     pub lsp_commands: BTreeMap<String, Vec<String>>,
+    /// 本机仓颉 SDK 的安装目录；未设置时沿用登录 shell 的环境。
+    pub cangjie_sdk_path: Option<String>,
 }
 
 /// 终端里哪一边的 ⌥ 当 Meta 用；另一边仍然输入 `å`、`∑` 这类字符。

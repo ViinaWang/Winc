@@ -710,7 +710,11 @@ pub(super) fn initialize(
         r#""window":{"workDoneProgress":true},"#,
         r#""textDocument":{"publishDiagnostics":{"versionSupport":"#,
     ));
-    out.push_str(if unversioned_diagnostics { "false" } else { "true" });
+    out.push_str(if unversioned_diagnostics {
+        "false"
+    } else {
+        "true"
+    });
     out.push_str(concat!(
         r#","tagSupport":{"valueSet":[1,2]}},"#,
         r#""definition":{"linkSupport":true},"#,

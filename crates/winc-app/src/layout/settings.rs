@@ -245,6 +245,8 @@ pub enum Setting {
     SkipOnSave,
     /// 某种语言（语言 id）的格式化命令。
     FormatCommand(&'static str),
+    /// 本机仓颉 SDK 的安装目录（`cangjie.sdkPath`）。
+    CangjieSdkPath,
     /// 为所有项目直接启动语言服务器，不再询问。
     LspAutoStart,
     /// 显示语言服务器的内联提示。
@@ -513,6 +515,7 @@ impl Setting {
             S::CheckUpdates => "update.autoCheck",
             S::Proxy => "network.proxy",
             S::FormatOnSave => "format.onSave",
+            S::CangjieSdkPath => "cangjie.sdkPath",
             S::LspAutoStart => "lsp.autoStart",
             S::LspInlayHints => "lsp.inlayHints",
             S::FixOnSave => "format.fixOnSave",
@@ -681,6 +684,7 @@ impl Setting {
             Setting::FormatOnSave => t!("settings-format-on-save"),
             Setting::FixOnSave => t!("settings-fix-on-save"),
             Setting::SkipOnSave => t!("settings-skip-on-save"),
+            Setting::CangjieSdkPath => t!("settings-cangjie-sdk-path"),
             Setting::LspAutoStart => t!("settings-lsp-auto-start"),
             Setting::LspInlayHints => t!("settings-lsp-inlay-hints"),
             Setting::FormatCommand(id) | Setting::FixCommand(id) | Setting::LspCommand(id, _) => {
@@ -854,6 +858,7 @@ impl Setting {
             Setting::FormatOnSave => Some(t!("settings-format-on-save-desc")),
             Setting::FixOnSave => Some(t!("settings-fix-on-save-desc")),
             Setting::SkipOnSave => Some(t!("settings-skip-on-save-desc")),
+            Setting::CangjieSdkPath => Some(t!("settings-cangjie-sdk-path-desc")),
             Setting::LspAutoStart => Some(t!("settings-lsp-auto-start-desc")),
             Setting::LspInlayHints => Some(t!("settings-lsp-inlay-hints-desc")),
             Setting::GitModule => Some(t!("settings-git-module-desc")),

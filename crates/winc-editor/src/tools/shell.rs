@@ -38,29 +38,37 @@ struct Shared {
     vars: OnceLock<Vars>,
     /// 测试中直接给定，不运行用户的登录 shell。
     fixed: Option<Vars>,
+    /// 显式配置的本机 SDK；取登录环境时加载一次。
+    cangjie_sdk: Option<PathBuf>,
     /// `PATH` 各目录的文件清单，取到环境时列出，[`Shell::list`] 更新；尚未取到环境时为 `None`。
     listing: Mutex<Option<Arc<Listing>>>,
 }
 
 impl Default for Shell {
     fn default() -> Self {
-        Shell::with(None)
+        Shell::with(None, None)
     }
 }
 
 impl Shell {
     /// 使用给定的环境变量创建，不运行登录 shell（测试用）。
     pub fn with_vars(vars: Vec<(OsString, OsString)>) -> Self {
-        Shell::with(Some(vars))
+        Shell::with(Some(vars), None)
     }
 
-    fn with(fixed: Option<Vars>) -> Self {
+    /// 使用显式配置的本机仓颉 SDK，在第一次查询工具时加载其环境。
+    pub fn with_cangjie_sdk(root: PathBuf) -> Self {
+        Shell::with(None, Some(root))
+    }
+
+    fn with(fixed: Option<Vars>, cangjie_sdk: Option<PathBuf>) -> Self {
         let listing = fixed
             .as_ref()
             .map(|vars| Arc::new(Listing::read(path_value(vars, cfg!(windows)))));
         Shell(Arc::new(Shared {
             vars: OnceLock::new(),
             fixed,
+            cangjie_sdk,
             listing: Mutex::new(listing),
         }))
     }
@@ -86,6 +94,16 @@ impl Shell {
             Some(vars) => vars,
             None => self.0.vars.get_or_init(|| {
                 let vars = environment::resolve();
+                let vars = match &self.0.cangjie_sdk {
+                    Some(root) => match environment::cangjie_sdk(root, &vars) {
+                        Ok(sdk) => sdk,
+                        Err(error) => {
+                            eprintln!("winc: {error}");
+                            vars
+                        }
+                    },
+                    None => vars,
+                };
                 let listing = Listing::read(path_value(&vars, cfg!(windows)));
                 *self.listing() = Some(Arc::new(listing));
                 vars

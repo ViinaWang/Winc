@@ -648,6 +648,7 @@ fn round_trips_through_json() {
         lsp_enabled: Some(false),
         lsp_auto_start: Some(true),
         lsp_inlay_hints: Some(false),
+        cangjie_sdk_path: Some("/opt/Cangjie SDK".to_owned()),
         lsp_commands: BTreeMap::from([
             (
                 "python".to_owned(),
