@@ -6,6 +6,7 @@ javascript
 arkts
 wxs
 go
+cangjie
 c
 cpp
 objective-c

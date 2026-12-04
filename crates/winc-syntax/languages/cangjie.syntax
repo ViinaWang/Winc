@@ -1,0 +1,74 @@
+# Cangjie
+language cangjie
+name Cangjie
+extensions cj
+comment line "//"
+comment block "/*" "*/" nested
+indent-after "{(["
+editor single-quotes backticks triple-quotes
+
+keywords keyword
+  abstract as break case catch class const continue do else enum extend finally for foreign func
+  if import in init interface internal is let macro main match mut open operator override package
+  private prop protected public quote redef return spawn static struct super synchronized this throw try
+  type unsafe var where while
+keywords builtin
+  true false Bool Rune Float16 Float32 Float64 Int8 Int16 Int32 Int64 IntNative UInt8 UInt16
+  UInt32 UInt64 UIntNative Nothing Unit VArray This Array String Byte
+
+role word capitalized -> type
+role word before ( -> function
+
+mode code
+  @spaces
+  /\/\*/   comment push block-comment
+  /\/\/.*/   comment
+  /#+"/   string push raw delim "\"" "\"$"
+  /#+'/   string push raw delim "'" "'$"
+  /"""/   string push triple-double
+  /'''/   string push triple-single
+  /r?"/   string push double
+  /r?'/   string push single
+  /@[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*/   decorator
+  @numbers
+  /[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*/   word
+  /`[A-Za-z_\xc0-\xff][A-Za-z0-9_\x80-\xff]*`/   word
+
+mode block-comment kind comment
+  /\/\*/   comment push block-comment
+  /\*\//   comment pop
+  /[^*\/]+/   comment
+
+mode raw kind string until-delim
+
+mode double kind string eol-pop
+  /\$\{/   string push interpolation
+  /\\(?:u\{[0-9a-fA-F]+\}|.|$)/   escape
+  /"/   string pop
+  /[^"$\\]+/   string
+
+mode single kind string eol-pop
+  /\$\{/   string push interpolation
+  /\\(?:u\{[0-9a-fA-F]+\}|.|$)/   escape
+  /'/   string pop
+  /[^'$\\]+/   string
+
+mode triple-double kind string
+  /\$\{/   string push interpolation
+  /\\(?:u\{[0-9a-fA-F]+\}|.|$)/   escape
+  /"""/   string pop
+  /[^"$\\]+/   string
+
+mode triple-single kind string
+  /\$\{/   string push interpolation
+  /\\(?:u\{[0-9a-fA-F]+\}|.|$)/   escape
+  /'''/   string pop
+  /[^'$\\]+/   string
+
+mode interpolation base code
+  /\{/   text push interpolation-group
+  /\}/   string pop
+
+mode interpolation-group base code
+  /\{/   text push interpolation-group
+  /\}/   text pop

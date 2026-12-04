@@ -78,6 +78,7 @@ LangString WincRunning ${LANG_SIMPCHINESE} "Winc 正在运行。请关闭所有 
   !insertmacro ${Action} C c
   !insertmacro ${Action} CC c
   !insertmacro ${Action} CFG config
+  !insertmacro ${Action} CJ code
   !insertmacro ${Action} CJS javascript
   !insertmacro ${Action} CL code
   !insertmacro ${Action} CLJ code
