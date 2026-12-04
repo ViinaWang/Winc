@@ -9,6 +9,11 @@ on:
         description: Run full cross-platform verification and Release builds
         type: boolean
         default: true
+      macos_runner:
+        description: GitHub-hosted macOS image for validation
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 
 permissions:
   contents: read
@@ -39,7 +44,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-26]
+        # Try the alternate standard ARM64 image while macos-26 jobs are
+        # repeatedly cancelled before a runner is assigned.
+        os: [ubuntu-24.04, windows-2022, "${{ inputs.macos_runner || 'macos-15' }}"]
     runs-on: ${{ matrix.os }}
     steps:
       - run: git config --global core.autocrlf false
