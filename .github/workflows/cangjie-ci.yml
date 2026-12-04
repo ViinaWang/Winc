@@ -35,7 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ec2551ac082dfcf02ec225ead63f203eceb3b641
+          ref: 64b696126d432b61ed80d954d316f1194faf3b12
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
       - name: Record source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
