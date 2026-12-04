@@ -116,6 +116,13 @@ pub const SERVERS: &[Server] = &[
         auto: true,
     },
     Server {
+        name: "LSPServer",
+        args: &["--enable-log=false"],
+        languages: &["cangjie"],
+        version: None,
+        auto: true,
+    },
+    Server {
         name: "lua-language-server",
         args: &[],
         languages: &["lua"],
@@ -145,6 +152,8 @@ pub fn server_with_command(language: &str, configured: &str) -> Option<&'static 
 /// 返回打开文档时发送的协议语言标识。
 pub fn language_id<'a>(language: &'a str, file: &Path) -> &'a str {
     match language {
+        // 官方仓颉服务器使用区分大小写的语言标识。
+        "cangjie" => "Cangjie",
         "tsx" => "typescriptreact",
         "javascript"
             if file
@@ -167,6 +176,7 @@ pub fn root_markers(language: &str) -> &'static [&'static str] {
         "rust" => &["Cargo.toml", "rust-project.json"],
         // gopls 按 `go.work` 加载多模块工作区，没有时按 `go.mod` 加载单个模块。
         "go" => &["go.work", "go.mod"],
+        "cangjie" => &["cjpm.toml"],
         // Pyright 系列读取 `pyrightconfig.json` 与 `pyproject.toml` 中的配置；其余为打包
         // 和依赖清单。
         "python" => &[
@@ -290,6 +300,8 @@ fn choose_root<'a>(language: &str, marked: &[&'a Path], fs: RootFs) -> Option<&'
         "go" => (marked.iter().find(|dir| (fs.exists)(&dir.join("go.work"))))
             .or(marked.last())
             .copied(),
+        // 独立的仓颉模块使用最近的 cjpm 清单。
+        "cangjie" => marked.first().copied(),
         _ => marked.last().copied(),
     }
 }

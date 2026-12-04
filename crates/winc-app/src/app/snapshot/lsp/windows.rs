@@ -43,6 +43,7 @@ fn workspace(name: &str) -> Workspace {
         program: script,
         args: vec![uri.into(), trace.clone().into_os_string(), "every".into()],
         options: None,
+        unversioned_diagnostics: false,
     };
     Workspace {
         dir,

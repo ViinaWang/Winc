@@ -122,6 +122,8 @@ pub struct Setup {
     pub uri: String,
     /// 初始化请求中 `initializationOptions` 的 JSON 原文，调用方保证其为合法的 JSON。
     pub options: Option<String>,
+    /// 服务器不支持带版本号的诊断时为真。
+    pub unversioned_diagnostics: bool,
     /// 是否由客户端监视服务器登记的文件模式。服务器与文件不在同一台主机上时为假：客户端不声明
     /// 这项能力，由服务器自己监视。
     pub watch: bool,
@@ -135,6 +137,7 @@ impl Setup {
             root,
             uri,
             options,
+            unversioned_diagnostics: false,
             watch: true,
         })
     }

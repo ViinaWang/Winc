@@ -790,6 +790,7 @@ fn spawn(key: &ServerKey, wake: u64, launch: &Launch) -> Result<Client, String> 
         root: root.clone(),
         uri,
         options: key.options.clone(),
+        unversioned_diagnostics: key.unversioned_diagnostics,
         watch: place.watches(),
     };
     Client::start(

@@ -62,6 +62,8 @@ lsp-command-not-found = Language server command “{ $command }” not found
 lsp-start-failed = Could not start the language server: { $error }
 lsp-vue-typescript-missing = Vue script features need “typescript-language-server”; install it first
 lsp-vue-plugin-missing = Could not find “@vue/typescript-plugin”; reinstall “@vue/language-server”
+lsp-cangjie-manifest-unreadable = Could not read cjpm.toml
+lsp-cangjie-manifest-invalid = Invalid cjpm.toml: { $error }
 
 ## Command status on the settings page.
 

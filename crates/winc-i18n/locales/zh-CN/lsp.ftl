@@ -53,6 +53,8 @@ lsp-command-not-found = 未找到语言服务器命令「{ $command }」
 lsp-start-failed = 无法启动语言服务器：{ $error }
 lsp-vue-typescript-missing = Vue 的脚本功能需要「typescript-language-server」，请先安装
 lsp-vue-plugin-missing = 未找到「@vue/typescript-plugin」，请重新安装「@vue/language-server」
+lsp-cangjie-manifest-unreadable = 无法读取 cjpm.toml
+lsp-cangjie-manifest-invalid = cjpm.toml 无效：{ $error }
 
 ## 设置页中的命令状态。
 

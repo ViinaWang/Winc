@@ -31,6 +31,7 @@ notify.workspace = true
 unicode-segmentation.workspace = true
 roxmltree.workspace = true
 tempfile = "3"
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 
 # 全局分配器（large_alloc.rs，仅 macOS）的 mmap、munmap，测量（bench.rs）的 getrusage。
 [target.'cfg(unix)'.dependencies]

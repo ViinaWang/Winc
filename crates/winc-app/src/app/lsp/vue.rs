@@ -66,6 +66,7 @@ pub(super) fn companion(shell: &Shell, root: &Path, vue: &Path) -> Result<Server
         program,
         args: args.into_iter().map(Into::into).collect(),
         options: Some(options),
+        unversioned_diagnostics: false,
     })
 }
 

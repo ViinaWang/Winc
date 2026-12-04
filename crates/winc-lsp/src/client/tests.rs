@@ -59,7 +59,7 @@ impl Fake {
         std::thread::spawn(move || {
             let result = writer::run(
                 client_out,
-                &writer::initialize("file:///work", FOLDER, None, true),
+                &writer::initialize("file:///work", FOLDER, None, true, false),
                 &input,
                 &shared,
             );
@@ -195,7 +195,7 @@ fn reader_validates_the_whole_frame_and_keeps_first_rpc_fields() {
 #[test]
 fn initialize_declares_completion_documentation_and_highlights() {
     let options = r#"{"plugins":[{"name":"p","location":"/l"}]}"#;
-    let message = writer::initialize("file:///work", FOLDER, Some(options), true);
+    let message = writer::initialize("file:///work", FOLDER, Some(options), true, false);
     let init = params(&message).field("initializationOptions");
     assert_eq!(init.map(|value| value.0), Some(options));
     let text = params(&message)
@@ -225,6 +225,21 @@ fn initialize_declares_completion_documentation_and_highlights() {
             .is_some_and(Value::is_true)
     );
     assert!(text.field("documentHighlight").is_some());
+}
+
+/// 仅有兼容性需求的服务器不声明诊断版本支持，其他服务器保留标准能力。
+#[test]
+fn initialize_can_disable_diagnostic_versions() {
+    for unversioned in [false, true] {
+        let message = writer::initialize("file:///work", FOLDER, None, true, unversioned);
+        let support = params(&message)
+            .field("capabilities")
+            .and_then(|caps| caps.field("textDocument"))
+            .and_then(|doc| doc.field("publishDiagnostics"))
+            .and_then(|diag| diag.field("versionSupport"))
+            .unwrap();
+        assert_eq!(support.0, if unversioned { "false" } else { "true" });
+    }
 }
 
 /// Vue 服务器的 `tsserver/request` 解为事件（含早期的嵌套写法），转交的命令按

@@ -192,6 +192,7 @@ fn server_app(name: &str, fail: bool) -> (App, PathBuf, ServerKey, PathBuf) {
         program: script,
         args: vec![uri.into(), trace.clone().into_os_string(), mode.into()],
         options: None,
+        unversioned_diagnostics: false,
     };
     (app, dir, key, trace)
 }

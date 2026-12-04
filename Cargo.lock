@@ -3353,6 +3353,7 @@ dependencies = [
  "security-framework",
  "sha2",
  "tempfile",
+ "toml_edit",
  "unicode-segmentation",
  "wayland-backend",
  "wayland-client",

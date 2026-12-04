@@ -3,6 +3,7 @@
 //! 服务器进程由各窗口共用，见 `hub`。
 
 mod actions;
+mod cangjie;
 pub(crate) mod card;
 mod commands;
 mod completion;
@@ -49,6 +50,8 @@ pub struct ServerKey {
     pub(crate) args: Vec<OsString>,
     /// 初始化选项的 JSON 原文；没有时为 `None`。选项不同的同一命令是不同的进程。
     pub(crate) options: Option<String>,
+    /// 服务器不支持带版本号的诊断时为真，也是服务器身份的一部分。
+    pub(crate) unversioned_diagnostics: bool,
 }
 
 impl ServerKey {
@@ -261,7 +264,11 @@ impl App {
                             program,
                             args: args.into_iter().map(OsString::from).collect(),
                             options: None,
+                            unversioned_diagnostics: false,
                         };
+                        if language == "cangjie" && cangjie::is_server(&key.program) {
+                            return cangjie::configure(&shell, key);
+                        }
                         let preset = vue::preset(language, command, &key.program);
                         Ok(match preset {
                             Some(server) if server.name == "typescript-language-server" => {
