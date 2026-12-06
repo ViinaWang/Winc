@@ -96,6 +96,8 @@ pub struct Probe {
 struct Found {
     /// 查找到的服务器和根目录；改用包含该文件的运行中服务器时为该服务器。
     server: Result<ServerKey, String>,
+    /// 加载显式配置的仓颉 SDK 失败时单独显示原因，而不是报告未安装服务器。
+    cangjie_sdk_error: Option<String>,
     /// 改用包含该文件的运行中服务器之前查找到的服务器；未改用时为 `None`。
     own: Option<ServerKey>,
 }
@@ -265,6 +267,7 @@ impl App {
             let mut servers: Vec<Found> = (commands.into_iter())
                 .map(|command| {
                     let root = root.clone().ok_or_else(|| t!("lsp-unavailable").to_owned());
+                    let mut cangjie_sdk_error = None;
                     let server = root.and_then(|root| {
                         let shell = if language == "cangjie"
                             && winc_editor::shell::LspPlace::of(&root)
@@ -275,7 +278,9 @@ impl App {
                         } else {
                             &shell
                         };
-                        shell.check_cangjie_sdk()?;
+                        shell.check_cangjie_sdk().inspect_err(|error| {
+                            cangjie_sdk_error = Some(error.clone());
+                        })?;
                         let (program, args) = (shell.lsp_program(language, &root, command))
                             .map_err(|error| error.to_string())?;
                         let key = ServerKey {
@@ -299,7 +304,11 @@ impl App {
                             _ => key,
                         })
                     });
-                    Found { server, own: None }
+                    Found {
+                        server,
+                        cangjie_sdk_error,
+                        own: None,
+                    }
                 })
                 .collect();
             // Vue 服务器的脚本功能由带插件的 TypeScript 服务器提供，与之同时运行。
@@ -319,7 +328,11 @@ impl App {
             {
                 let server = vue::companion(&shell, &key.root, &key.program)
                     .map(|key| key.configured(&settings));
-                servers.push(Found { server, own: None });
+                servers.push(Found {
+                    server,
+                    cangjie_sdk_error: None,
+                    own: None,
+                });
             }
             Probe {
                 id,

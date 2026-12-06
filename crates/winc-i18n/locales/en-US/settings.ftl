@@ -597,3 +597,4 @@ settings-cangjie-sdk-path-auto = Shell environment
 settings-cangjie-sdk-path-invalid = Enter an absolute local SDK directory.
 settings-cangjie-sdk-load-failed = Couldn’t load the Cangjie SDK environment ({ $error })
 settings-cangjie-sdk-no-environment = The Cangjie SDK script didn’t return an environment
+settings-cangjie-sdk-setup-missing = The Cangjie SDK setup script was not found at { $path }

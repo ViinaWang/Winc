@@ -87,7 +87,10 @@ pub(super) fn cangjie_sdk(root: &Path, vars: &Vars) -> Result<Vars, String> {
         "envsetup.sh"
     });
     if !setup.is_file() {
-        return Err(t!("settings-cangjie-sdk-path-invalid").to_owned());
+        return Err(t!(
+            "settings-cangjie-sdk-setup-missing",
+            path = setup.to_string_lossy()
+        ));
     }
     #[cfg(unix)]
     let mut command = {

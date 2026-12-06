@@ -82,3 +82,4 @@ lsp-rename-hint = { common-key-enter } Rename · Esc Cancel
 lsp-renaming = Renaming…
 lsp-rename-unavailable = The language server can’t rename the symbol at this position
 lsp-edit-failed = Could not apply the edits from the language server
+lsp-cangjie-sdk-failed = Cangjie SDK · Setup failed

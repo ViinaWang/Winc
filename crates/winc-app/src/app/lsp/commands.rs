@@ -129,8 +129,12 @@ impl App {
         if keys.is_empty() {
             let state = if self.lsp.pending.contains_key(&doc.id) {
                 LspState::Searching
-            } else if self.lsp.probes.contains_key(&doc.id) {
-                LspState::Missing
+            } else if let Some(probe) = self.lsp.probes.get(&doc.id) {
+                probe
+                    .servers
+                    .iter()
+                    .find_map(|found| found.cangjie_sdk_error.as_deref())
+                    .map_or(LspState::Missing, LspState::CangjieSdkFailed)
             } else {
                 LspState::Idle(None)
             };
@@ -530,6 +534,8 @@ enum LspState<'a> {
     Searching,
     /// 未找到服务器。
     Missing,
+    /// 无法加载显式配置的本机仓颉 SDK 环境。
+    CangjieSdkFailed(&'a str),
     /// 服务器未启动；尚未确定服务器时为 `None`。
     Idle(Option<&'a ServerKey>),
     /// 服务器启动失败或异常退出，附带原因。
@@ -550,7 +556,7 @@ impl LspState<'_> {
     /// 返回文档使用多个服务器时状态的先后：数值小的更需要注意，状态栏显示最小的一个。
     fn urgency(&self) -> u8 {
         match self {
-            Self::Failed(..) => 0,
+            Self::Failed(..) | Self::CangjieSdkFailed(_) => 0,
             Self::Starting(_) => 1,
             Self::Progress(..) => 2,
             Self::Stopping(_) => 3,
@@ -568,6 +574,7 @@ fn state_text(state: &LspState<'_>) -> String {
         LspState::Unavailable => t!("lsp-unavailable-short").to_owned(),
         LspState::Searching => t!("lsp-status-searching").to_owned(),
         LspState::Missing => t!("lsp-status-missing").to_owned(),
+        LspState::CangjieSdkFailed(_) => t!("lsp-cangjie-sdk-failed").to_owned(),
         LspState::Idle(None) => t!("lsp-idle").to_owned(),
         LspState::Idle(Some(key)) => t!("lsp-idle-name", server = key.name()),
         LspState::Failed(key, _) => t!("lsp-failed", server = key.name()),
@@ -587,6 +594,7 @@ fn state_text(state: &LspState<'_>) -> String {
 /// 返回状态 `state` 在悬停提示中的文案；与状态栏相同的返回 `None`。
 fn state_tip(state: &LspState<'_>) -> Option<String> {
     Some(match state {
+        LspState::CangjieSdkFailed(error) => (*error).to_owned(),
         LspState::Failed(key, error) => {
             t!(
                 "lsp-failed-reason",
