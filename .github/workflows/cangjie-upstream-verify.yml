@@ -1,0 +1,81 @@
+name: Validate synced Cangjie
+on:
+  push:
+    branches: [verify/cangjie-upstream]
+permissions:
+  contents: read
+concurrency:
+  group: cangjie-review-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Regenerate and check syntax
+        run: |
+          cargo xtask syntax --bless
+          cargo xtask syntax --check
+          mkdir ci-generated
+          cp crates/winc-syntax/src/dfa/rules.bin crates/winc-syntax/src/lang/generated.rs crates/winc-syntax/languages/tests/cangjie/main.cj.tokens ci-generated/
+          git rev-parse HEAD > ci-generated/revision.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cangjie-syntax-generated
+          path: ci-generated/
+          if-no-files-found: error
+  checks:
+    needs: generate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: cangjie-syntax-generated
+          path: ci-generated
+      - name: Copy checked generated tables
+        shell: bash
+        run: |
+          test "$(cat ci-generated/revision.txt)" = "$(git rev-parse HEAD)"
+          cp ci-generated/rules.bin crates/winc-syntax/src/dfa/
+          cp ci-generated/generated.rs crates/winc-syntax/src/lang/
+          cp ci-generated/main.cj.tokens crates/winc-syntax/languages/tests/cangjie/
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh fish fonts-dejavu-core fonts-noto-cjk libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast
+      - if: runner.os == 'Linux'
+        run: cargo build --release --locked -p winc -p winc-pty
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: winc-cangjie-linux-x64
+          path: |
+            target/release/winc
+            target/release/winc-pty
+          if-no-files-found: error
