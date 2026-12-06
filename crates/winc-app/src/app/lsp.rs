@@ -462,7 +462,9 @@ impl App {
         let shell = if key.unversioned_diagnostics
             && winc_editor::shell::LspPlace::of(&key.root) == winc_editor::shell::LspPlace::Local
         {
-            formatter.cangjie_shell().unwrap_or_else(|| formatter.shell())
+            formatter
+                .cangjie_shell()
+                .unwrap_or_else(|| formatter.shell())
         } else {
             formatter.shell()
         };
