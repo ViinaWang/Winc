@@ -105,6 +105,19 @@ must be on the machine running the formatter. File-based formatting does not
 yet run against WSL paths. On SSH it requires a writable directory on the
 remote host for the temporary copy.
 
+### Cangjie language server
+
+The official SDK's `LSPServer` can use the editor's login shell environment or
+an explicitly chosen local SDK directory in Settings → Formatting
+(`cangjie.sdkPath`). The selected SDK's environment applies only to the
+official language server and `cjfmt`. Restart Winc after changing the path.
+For SSH and WSL, set up the SDK on the host running the language server instead.
+
+Winc derives defaults for ordinary single-module `cjpm.toml` projects.
+Options in `lsp.servers.LSPServer.initializationOptions` take precedence.
+Jumping to standard library definitions also requires matching source files
+(`lib/src` in the SDK by default); the editor does not download them.
+
 ## Command Line
 
 ```bash

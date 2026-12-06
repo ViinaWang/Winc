@@ -589,3 +589,11 @@ settings-import-invalid = “{ $name }” isn’t a valid settings file
 settings-import-failed = Couldn’t import settings: { $error }
 
 settings-cangjie-format-placeholder = For cjfmt, { "{format-file}" } stands for a temporary copy of the buffer.
+
+# Cangjie SDK
+settings-cangjie-sdk-path = Cangjie SDK directory
+settings-cangjie-sdk-path-desc = Local SDK installation directory for the language server and formatter. Leave empty to use the shell environment. Restart Winc after changing it.
+settings-cangjie-sdk-path-auto = Shell environment
+settings-cangjie-sdk-path-invalid = Enter an absolute local SDK directory.
+settings-cangjie-sdk-load-failed = Couldn’t load the Cangjie SDK environment ({ $error })
+settings-cangjie-sdk-no-environment = The Cangjie SDK script didn’t return an environment

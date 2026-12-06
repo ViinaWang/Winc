@@ -21,6 +21,14 @@ pub(super) fn is_server(program: &Path) -> bool {
     super::configured::server_name(program).eq_ignore_ascii_case("LSPServer")
 }
 
+/// 未配置命令时使用官方服务器；自定义命令仍按程序名区分。
+pub(super) fn uses_sdk(command: Option<&str>) -> bool {
+    command.is_none_or(|command| {
+        winc_editor::shell::lsp_command_program(command)
+            .is_some_and(|program| is_server(Path::new(&program)))
+    })
+}
+
 /// 按 cjpm 清单初始化服务器。会访问文件系统，应在后台线程调用。
 pub(super) fn configure(shell: &Shell, mut key: ServerKey) -> Result<ServerKey, String> {
     key.unversioned_diagnostics = true;

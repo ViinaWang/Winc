@@ -154,10 +154,16 @@ impl App {
         }
         let round = checks.round;
         let shell = self.format.formatter.shell().clone();
+        let sdk = self.format.formatter.cangjie_shell().cloned();
         // 共用同一组内置服务器的语言（例如 C 与 C++）解析结果相同，只检查一次：查询版本要启动进程。
         let mut known: HashMap<Same, LspCheck> = HashMap::new();
         let mut check = move |key: CheckKey| {
             let same = same_check(&key);
+            let shell = if key.0 == "cangjie" && super::cangjie::uses_sdk(key.1.as_deref()) {
+                sdk.as_ref().unwrap_or(&shell)
+            } else {
+                &shell
+            };
             let result = known
                 .entry(same)
                 .or_insert_with(|| shell.check_lsp(key.0, key.1.as_deref()))

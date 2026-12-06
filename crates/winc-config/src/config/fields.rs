@@ -126,6 +126,7 @@ pub(super) const SECTIONS: &[(&str, &[Field])] = &[
     ("format", FORMAT),
     ("files", FILES),
     ("lsp", LSP),
+    ("cangjie", CANGJIE),
 ];
 
 /// 顶层的单值设置，写在各节之后。
@@ -1269,6 +1270,9 @@ const LSP: &[Field] = &[
         write: |config| servers_json(&config.lsp_servers),
     },
 ];
+
+/// 本机仓颉 SDK 的位置。
+const CANGJIE: &[Field] = &[string_field!("sdkPath", cangjie_sdk_path)];
 
 /// 在 `fields` 中找键名为 `key` 的一项。
 pub(super) fn find<'a>(fields: &'a [Field], key: &str) -> Option<&'a Field> {

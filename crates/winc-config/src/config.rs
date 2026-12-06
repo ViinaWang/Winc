@@ -438,6 +438,8 @@ pub struct Config {
     pub lsp_commands: BTreeMap<String, Vec<String>>,
     /// 各语言服务器的设置，键是服务器的程序名（不含扩展名，如 `rust-analyzer`）。
     pub lsp_servers: BTreeMap<String, LspServer>,
+    /// 本机仓颉 SDK 的安装目录；未设置时沿用登录 shell 的环境。
+    pub cangjie_sdk_path: Option<String>,
 }
 
 /// 一个语言服务器的设置（`lsp.servers` 中的一项）。内容按服务器自己的文档书写，原样交给服务器。

@@ -445,6 +445,7 @@ impl SettingsPage {
                         t!("settings-section-fix-tools"),
                         tools(&listed.fix, S::FixCommand, S::AddFixLanguage),
                     ),
+                    plain(vec![S::CangjieSdkPath]),
                 ]
             }
             SettingsPage::LanguageServices => {
@@ -566,7 +567,9 @@ impl Setting {
             S::FormatOnSave | S::FixOnSave | S::SkipOnSave | S::FormatCommand(_) => {
                 SettingsPage::Format
             }
-            S::FixCommand(_) | S::AddLanguage | S::AddFixLanguage => SettingsPage::Format,
+            S::FixCommand(_) | S::AddLanguage | S::AddFixLanguage | S::CangjieSdkPath => {
+                SettingsPage::Format
+            }
             S::LspAutoStart | S::LspInlayHints | S::LspCommand(..) | S::AddLspLanguage => {
                 SettingsPage::LanguageServices
             }

@@ -24,6 +24,7 @@ impl App {
             None if setting == Setting::Proxy => self.config.network_proxy.clone(),
             None if setting == Setting::GitPath => self.config.git_path.clone(),
             None if setting == Setting::LatexPath => self.config.latex_path.clone(),
+            None if setting == Setting::CangjieSdkPath => self.config.cangjie_sdk_path.clone(),
             None if setting == Setting::EditorRulers => rulers_text(&self.config.editor_rulers),
             None if setting == Setting::FilesExclude => exclude_text(&self.config.files_exclude),
             None if setting.is_ai_text() || setting.is_markdown_image() => {
@@ -149,6 +150,23 @@ impl App {
                 self.settings.error = None;
                 self.focus = Focus::Settings;
                 self.set_latex_path(value);
+            }
+            None if setting == Setting::CangjieSdkPath => {
+                if value
+                    .as_deref()
+                    .is_some_and(|path| !std::path::Path::new(path).is_absolute())
+                {
+                    self.settings.error =
+                        Some((setting, t!("settings-cangjie-sdk-path-invalid").to_owned()));
+                    self.request_redraw();
+                    return;
+                }
+                self.settings_cancel_field();
+                if self.config.cangjie_sdk_path != value {
+                    self.config.cangjie_sdk_path = value;
+                    self.save_config();
+                }
+                self.request_redraw();
             }
             None if setting == Setting::EditorRulers => self.settings_commit_rulers(value),
             None if setting == Setting::FilesExclude => self.settings_commit_exclude(value),

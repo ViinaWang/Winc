@@ -946,3 +946,16 @@ fn file_formatter_uses_an_explicit_config_from_the_source_directory() {
     assert!(!file.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// SDK 环境只传给仓颉工具；错误不改变普通工具所用的登录环境。
+#[test]
+fn configured_cangjie_sdk_error_is_scoped_to_sdk_tools() {
+    let dir = scratch("missing-cangjie-sdk");
+    let formatter = Formatter::with_cangjie_sdk(dir.clone());
+    let sdk = formatter.cangjie_shell().unwrap();
+    assert!(sdk.check_cangjie_sdk().is_err());
+    assert!(formatter.shell().check_cangjie_sdk().is_ok());
+    assert!(formatter.cjfmt_shell("cjfmt").check_cangjie_sdk().is_err());
+    assert!(formatter.cjfmt_shell("rustfmt").check_cangjie_sdk().is_ok());
+    std::fs::remove_dir_all(dir).unwrap();
+}

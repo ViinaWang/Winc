@@ -68,6 +68,11 @@ pub fn validate_lsp_command(configured: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// 返回配置命令中的程序名，不启动进程，也不访问磁盘。
+pub fn lsp_command_program(configured: &str) -> Option<String> {
+    split_command(configured).ok().map(|(program, _)| program)
+}
+
 /// 将配置的命令拆分为程序名和参数，并拒绝相对路径：相对路径会解析到各个项目自带的程序。
 fn split_command(configured: &str) -> std::io::Result<(String, Vec<String>)> {
     let home = std::env::var_os("HOME").map(PathBuf::from);

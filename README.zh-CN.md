@@ -103,6 +103,16 @@ Winc 用 `cjfmt` 格式化编辑器缓冲区的临时副本，不直接修改磁
 配置文件路径须位于运行格式化工具的主机上。文件型格式化暂不支持 WSL 路径，
 通过 SSH 格式化则需要远端有可写目录存放临时副本。
 
+### 仓颉语言服务器
+
+官方 SDK 的 `LSPServer` 可以使用登录 Shell 的环境，也可以在「设置 → 格式化」中指定本机 SDK
+目录（`cangjie.sdkPath`）。指定 SDK 的环境只用于官方语言服务器和 `cjfmt`，更改后请重启 Winc。
+SSH 和 WSL 项目请在运行语言服务器的主机上配置 SDK。
+
+Winc 为普通的单模块 `cjpm.toml` 项目推导初始化选项；
+`lsp.servers.LSPServer.initializationOptions` 中的用户配置优先。
+跳转到仓颉标准库源码还需要与 SDK 版本匹配的源文件（默认位于 SDK 的 `lib/src`），Winc 不会自动下载。
+
 ## 命令行
 
 ```bash

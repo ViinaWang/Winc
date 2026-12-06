@@ -586,3 +586,11 @@ settings-import-invalid = 「{ $name }」不是有效的设置文件
 settings-import-failed = 无法导入设置：{ $error }
 
 settings-cangjie-format-placeholder = cjfmt 使用 { "{format-file}" } 表示缓冲区的临时副本。
+
+# Cangjie SDK
+settings-cangjie-sdk-path = 仓颉 SDK 目录
+settings-cangjie-sdk-path-desc = 语言服务器和格式化工具使用的本机 SDK 安装目录；留空时使用登录环境。修改后重启 Winc 生效。
+settings-cangjie-sdk-path-auto = 登录环境
+settings-cangjie-sdk-path-invalid = 请输入本机 SDK 目录的绝对路径。
+settings-cangjie-sdk-load-failed = 无法加载仓颉 SDK 环境（{ $error }）
+settings-cangjie-sdk-no-environment = 仓颉 SDK 的脚本未输出环境变量

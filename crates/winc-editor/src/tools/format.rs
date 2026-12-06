@@ -563,6 +563,8 @@ pub struct Formatter(Arc<Shared>);
 struct Shared {
     /// 用户 shell 的环境：在 `PATH` 里找工具、运行工具都用它。
     shell: Shell,
+    /// 仅给本机仓颉 SDK 工具使用，不影响其他工具的命令与路径。
+    cangjie: Option<Shell>,
     /// 已通过 xcrun 查询过的程序及其结果，每个程序只查询一次。
     xcrun: Mutex<Vec<(String, Option<PathBuf>)>>,
     /// 本轮在 WSL 发行版和远端主机上查找程序的结果，见 [`place`]。
@@ -586,9 +588,19 @@ impl Formatter {
         Formatter::with(Shell::with_cangjie_sdk(root))
     }
 
+    /// 为本机仓颉工具准备单独的 SDK 环境，其余程序仍用登录环境。
+    pub fn with_cangjie_sdk(root: PathBuf) -> Self {
+        Self::with_shells(Shell::default(), Some(Shell::with_cangjie_sdk(root)))
+    }
+
     fn with(shell: Shell) -> Self {
+        Self::with_shells(shell, None)
+    }
+
+    fn with_shells(shell: Shell, cangjie: Option<Shell>) -> Self {
         Formatter(Arc::new(Shared {
             shell,
+            cangjie,
             xcrun: Mutex::new(Vec::new()),
             places: Mutex::default(),
         }))
@@ -599,6 +611,22 @@ impl Formatter {
     /// 格式化以外的外部程序（如 git）也用它，与格式化共用同一次登录 shell 的查询。
     pub fn shell(&self) -> &Shell {
         &self.0.shell
+    }
+
+    /// 返回显式配置的本机仓颉 SDK 环境。
+    pub fn cangjie_shell(&self) -> Option<&Shell> {
+        self.0.cangjie.as_ref()
+    }
+
+    fn cjfmt_shell(&self, name: &str) -> &Shell {
+        if ["cjfmt", "cjfmt.exe", "cjfmt.cmd", "cjfmt.bat"]
+            .iter()
+            .any(|tool| name.eq_ignore_ascii_case(tool))
+        {
+            self.cangjie_shell().unwrap_or(&self.0.shell)
+        } else {
+            &self.0.shell
+        }
     }
 
     /// 是否已取到环境：已取到时在 `PATH` 里找程序无需再等待。
@@ -619,6 +647,9 @@ impl Formatter {
             } else {
                 formatter.0.shell.resolve();
             }
+            if let Some(shell) = formatter.cangjie_shell() {
+                shell.list();
+            }
             for name in ["clang-format", "swift-format"] {
                 if tools::needs_xcrun(name) && formatter.in_path(name).is_none() {
                     formatter.xcrun(name);
@@ -630,7 +661,7 @@ impl Formatter {
 
     /// 按本机的 `PATH` 清单和已记录的 xcrun 结果判断，不知道时返回 `None`。
     pub fn has(&self, name: &str) -> Option<bool> {
-        if self.0.shell.peek(name)?.is_some() {
+        if self.cjfmt_shell(name).peek(name)?.is_some() {
             return Some(true);
         }
         if !tools::needs_xcrun(name) {
@@ -650,6 +681,11 @@ impl Formatter {
         }
         let place = ToolPlace::of(&plan.file);
         let settled = if place == ToolPlace::Local {
+            if plan.language == "cangjie"
+                && let Some(shell) = self.cangjie_shell()
+            {
+                shell.check_cangjie_sdk().map_err(FormatError::Failed)?;
+            }
             plan.settle(|name| self.find_for(&place, name).map(|path| path.is_some()))
         } else {
             // 一次查完全部候选：发行版和远端主机上每次查找都要启动进程或等应答。
@@ -692,7 +728,7 @@ impl Formatter {
 
     /// 在 `PATH` 里找程序 `name`，不通过 xcrun 查找；逐个目录检查，应在后台线程调用。
     fn in_path(&self, name: &str) -> Option<PathBuf> {
-        self.0.shell.find(name)
+        self.cjfmt_shell(name).find(name)
     }
 
     /// 返回之前通过 xcrun 查询得到的结果；没有查询过时返回 `None`。
@@ -824,7 +860,9 @@ impl Formatter {
                 command
             }
             None => {
-                let mut command = self.0.shell.command(&program);
+                let shell = self.cjfmt_shell(&tool);
+                shell.check_cangjie_sdk().map_err(FormatError::Failed)?;
+                let mut command = shell.command(&program);
                 command.current_dir(cwd);
                 command
             }

@@ -248,6 +248,7 @@ impl App {
         let folder = folder.map(PathBuf::from);
         self.lsp.pending.insert(id, (path.clone(), language));
         let shell = self.format.formatter.shell().clone();
+        let sdk = self.format.formatter.cangjie_shell().cloned();
         let settings = self.config.lsp_servers.clone();
         let work = move || {
             // 主目录按文件所在的主机取：远端的文件不受本机主目录的限制。
@@ -265,6 +266,16 @@ impl App {
                 .map(|command| {
                     let root = root.clone().ok_or_else(|| t!("lsp-unavailable").to_owned());
                     let server = root.and_then(|root| {
+                        let shell = if language == "cangjie"
+                            && winc_editor::shell::LspPlace::of(&root)
+                                == winc_editor::shell::LspPlace::Local
+                            && cangjie::uses_sdk(command)
+                        {
+                            sdk.as_ref().unwrap_or(&shell)
+                        } else {
+                            &shell
+                        };
+                        shell.check_cangjie_sdk()?;
                         let (program, args) = (shell.lsp_program(language, &root, command))
                             .map_err(|error| error.to_string())?;
                         let key = ServerKey {
@@ -278,12 +289,12 @@ impl App {
                         }
                         .configured(&settings);
                         if language == "cangjie" && cangjie::is_server(&key.program) {
-                            return cangjie::configure(&shell, key);
+                            return cangjie::configure(shell, key);
                         }
                         let preset = vue::preset(language, command, &key.program);
                         Ok(match preset {
                             Some(server) if server.name == "typescript-language-server" => {
-                                vue::with_plugin(&shell, key)
+                                vue::with_plugin(shell, key)
                             }
                             _ => key,
                         })
@@ -447,8 +458,16 @@ impl App {
         if !self.lsp_enabled() {
             return;
         }
+        let formatter = &self.format.formatter;
+        let shell = if key.unversioned_diagnostics
+            && winc_editor::shell::LspPlace::of(&key.root) == winc_editor::shell::LspPlace::Local
+        {
+            formatter.cangjie_shell().unwrap_or_else(|| formatter.shell())
+        } else {
+            formatter.shell()
+        };
         let launch = hub::Launch {
-            shell: self.format.formatter.shell().clone(),
+            shell: shell.clone(),
             proxy: self.link.proxy.clone(),
             settings: configured::settings_of(&self.config.lsp_servers, &key),
         };

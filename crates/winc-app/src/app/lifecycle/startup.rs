@@ -53,6 +53,7 @@ impl App {
         let slot = super::appearance::configured_theme_slot(&config, &themes, dark);
         let palette = Arc::clone(&themes.list(dark)[slot].palette);
 
+        let formatter = formatter(&config);
         let mut app = Self {
             editor,
             terminal: terminal::TerminalPanel::default(),
@@ -224,7 +225,7 @@ impl App {
             taps: Default::default(),
             setup: Default::default(),
             settings: SettingsState::default(),
-            format: FormatState::new(formatter()),
+            format: FormatState::new(formatter),
             http: Default::default(),
             hex_copy: Default::default(),
             git: {
@@ -394,7 +395,10 @@ impl App {
 ///
 /// 测试中使用测试进程自身的环境变量，不运行用户的登录 shell；`PATH` 只含系统目录，使项目中
 /// 无法确定格式化工具时的选择结果与本机已安装的工具无关。
-fn formatter() -> winc_editor::format::Formatter {
+fn formatter(config: &Config) -> winc_editor::format::Formatter {
+    if let Some(path) = &config.cangjie_sdk_path {
+        return winc_editor::format::Formatter::with_cangjie_sdk(PathBuf::from(path));
+    }
     if cfg!(test) {
         let mut vars: Vec<_> = std::env::vars_os().filter(|(k, _)| k != "PATH").collect();
         vars.push(("PATH".into(), "/usr/bin:/bin:/usr/sbin:/sbin".into()));

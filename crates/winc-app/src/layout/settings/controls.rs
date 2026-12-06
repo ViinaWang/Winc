@@ -10,6 +10,7 @@ impl Setting {
             self,
             Setting::GitPath
                 | Setting::LatexPath
+                | Setting::CangjieSdkPath
                 | Setting::EditorRulers
                 | Setting::FilesExclude
                 | Setting::AiHeader(_)
@@ -147,6 +148,7 @@ impl Setting {
             | Setting::Proxy
             | Setting::GitPath
             | Setting::LatexPath
+            | Setting::CangjieSdkPath
             | Setting::MarkdownImageFolder
             | Setting::MarkdownImageName
             | Setting::EditorRulers
