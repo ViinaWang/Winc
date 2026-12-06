@@ -594,3 +594,4 @@ settings-cangjie-sdk-path-auto = 登录环境
 settings-cangjie-sdk-path-invalid = 请输入本机 SDK 目录的绝对路径。
 settings-cangjie-sdk-load-failed = 无法加载仓颉 SDK 环境（{ $error }）
 settings-cangjie-sdk-no-environment = 仓颉 SDK 的脚本未输出环境变量
+settings-cangjie-sdk-setup-missing = 找不到仓颉 SDK 环境脚本：{ $path }

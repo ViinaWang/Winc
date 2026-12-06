@@ -957,5 +957,17 @@ fn configured_cangjie_sdk_error_is_scoped_to_sdk_tools() {
     assert!(formatter.shell().check_cangjie_sdk().is_ok());
     assert!(formatter.cjfmt_shell("cjfmt").check_cangjie_sdk().is_err());
     assert!(formatter.cjfmt_shell("rustfmt").check_cangjie_sdk().is_ok());
+
+    let file = dir.join("main.cj");
+    for command in [None, Some("cjfmt -f {format-file}")] {
+        let plan = Plan::new(language("cangjie"), &file, None, command).unwrap();
+        let error = formatter.resolve(&plan).unwrap_err();
+        assert!(matches!(error, FormatError::Failed(ref reason) if reason.contains("envsetup")));
+        assert!(error.tools_to_install().is_empty());
+        assert_eq!(formatter.peek(&plan).unwrap().unwrap_err(), error);
+    }
+
+    let shell_check = sdk.check_lsp("cangjie", None);
+    assert!(shell_check.program.unwrap_err().contains("envsetup"));
     std::fs::remove_dir_all(dir).unwrap();
 }

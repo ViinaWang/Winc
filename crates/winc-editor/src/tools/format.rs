@@ -461,6 +461,13 @@ impl Survey {
     }
 }
 
+/// 判断是否使用 SDK 随附的格式化工具。
+fn is_cjfmt(name: &str) -> bool {
+    ["cjfmt", "cjfmt.exe", "cjfmt.cmd", "cjfmt.bat"]
+        .iter()
+        .any(|tool| name.eq_ignore_ascii_case(tool))
+}
+
 /// 拆分后的命令 `args` 是否把 `{file}` 当成要处理的文件，见 [`Plan::reads_file_from_disk`]。
 fn passes_file(args: &[String]) -> bool {
     args.windows(2)
@@ -614,10 +621,7 @@ impl Formatter {
     }
 
     fn cjfmt_shell(&self, name: &str) -> &Shell {
-        if ["cjfmt", "cjfmt.exe", "cjfmt.cmd", "cjfmt.bat"]
-            .iter()
-            .any(|tool| name.eq_ignore_ascii_case(tool))
-        {
+        if is_cjfmt(name) {
             self.cangjie_shell().unwrap_or(&self.0.shell)
         } else {
             &self.0.shell
@@ -665,22 +669,27 @@ impl Formatter {
         self.xcrun_asked(name).map(|found| found.is_some())
     }
 
+    fn plan_sdk(&self, plan: &Plan, place: &ToolPlace) -> Option<&Shell> {
+        (place == &ToolPlace::Local
+            && (is_cjfmt(&plan.tool()) || plan.guess_programs().any(is_cjfmt)))
+            .then_some(self.cangjie_shell())
+            .flatten()
+    }
+
     /// 为看不出用哪个工具的项目确定第一个已安装的工具，其他计划原样返回，需在后台线程调用。
     ///
     /// # Errors
     ///
     /// 无法确认候选工具是否安装或候选工具均未安装时返回错误。
     pub fn resolve(&self, plan: &Plan) -> Result<Plan, FormatError> {
+        let place = ToolPlace::of(&plan.file);
+        if let Some(shell) = self.plan_sdk(plan, &place) {
+            shell.check_cangjie_sdk().map_err(FormatError::Failed)?;
+        }
         if !plan.is_guess() {
             return Ok(plan.clone());
         }
-        let place = ToolPlace::of(&plan.file);
         let settled = if place == ToolPlace::Local {
-            if plan.language == "cangjie"
-                && let Some(shell) = self.cangjie_shell()
-            {
-                shell.check_cangjie_sdk().map_err(FormatError::Failed)?;
-            }
             plan.settle(|name| self.find_for(&place, name).map(|path| path.is_some()))
         } else {
             // 一次查完全部候选：发行版和远端主机上每次查找都要启动进程或等应答。
@@ -697,6 +706,12 @@ impl Formatter {
     /// 按计划所在位置已有的查询结果确定工具，无法确定时返回 `None`。
     pub fn peek(&self, plan: &Plan) -> Option<Result<Plan, FormatError>> {
         let place = ToolPlace::of(&plan.file);
+        if let Some(error) = self
+            .plan_sdk(plan, &place)
+            .and_then(Shell::cangjie_sdk_error)
+        {
+            return Some(Err(FormatError::Failed(error.to_owned())));
+        }
         plan.settle(|name| self.has_at(&place, name))
     }
 

@@ -126,6 +126,15 @@ impl Shell {
     /// 版本查询在临时目录中运行，不读取项目中的工具链设置，最多等待 10 秒（`VERSION_TIMEOUT`），
     /// 超时后终止整个进程组。会访问磁盘并等待进程结束，应在后台线程调用。
     pub fn check_lsp(&self, language: &str, configured: Option<&str>) -> LspCheck {
+        if let Err(reason) = self.check_cangjie_sdk() {
+            let server =
+                configured.and_then(|command| winc_lsp::server_with_command(language, command));
+            return LspCheck {
+                program: Err(reason),
+                server,
+                version: VersionCheck::Skipped,
+            };
+        }
         let resolved = match self.resolve_lsp(language, configured) {
             Ok(resolved) => resolved,
             Err(error) => {
