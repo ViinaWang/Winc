@@ -254,6 +254,9 @@ fn quotes_pair_after_string_prefixes() {
     assert_eq!(typed("a.py", "x = Rb", 6, "'"), "x = Rb''");
     assert_eq!(typed("a.cpp", "s = u8", 6, "\""), "s = u8\"\"");
     assert_eq!(backspace("a.py", "x = rb''", 7), ("x = rb".to_owned(), 6));
+    assert_eq!(typed("a.cj", "let c = r", 9, "'"), "let c = r''");
+    assert_eq!(typed("a.cj", "let c = r", 9, "\""), "let c = r\"\"");
+    assert_eq!(typed("a.cj", "let c = ar", 10, "'"), "let c = ar'");
     // 前缀只是单词的结尾，或不是该语言的前缀：引号仍是撇号。
     assert_eq!(typed("a.py", "elif", 4, "\""), "elif\"");
     assert_eq!(typed("a.py", "x = fb", 6, "'"), "x = fb'");

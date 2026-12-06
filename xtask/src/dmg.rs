@@ -695,6 +695,7 @@ const TEXT_EXTENSIONS: &[&str] = &[
     "c",
     "cc",
     "cfg",
+    "cj",
     "cjs",
     "cl",
     "clj",
