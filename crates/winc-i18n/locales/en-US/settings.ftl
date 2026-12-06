@@ -587,3 +587,5 @@ settings-imported-ignored = { $count ->
 }
 settings-import-invalid = “{ $name }” isn’t a valid settings file
 settings-import-failed = Couldn’t import settings: { $error }
+
+settings-cangjie-format-placeholder = For cjfmt, { "{format-file}" } stands for a temporary copy of the buffer.

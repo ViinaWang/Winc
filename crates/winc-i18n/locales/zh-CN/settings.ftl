@@ -584,3 +584,5 @@ settings-imported-new = 已导入设置
 settings-imported-ignored = 已导入设置，{ $count } 项无法识别，已忽略
 settings-import-invalid = 「{ $name }」不是有效的设置文件
 settings-import-failed = 无法导入设置：{ $error }
+
+settings-cangjie-format-placeholder = cjfmt 使用 { "{format-file}" } 表示缓冲区的临时副本。
