@@ -581,11 +581,6 @@ impl Formatter {
         Formatter::with(Shell::with_vars(vars))
     }
 
-    /// 使用本机仓颉 SDK 的环境运行外部工具；第一次查询时才加载。
-    pub fn with_cangjie_sdk(root: PathBuf) -> Self {
-        Formatter::with(Shell::with_cangjie_sdk(root))
-    }
-
     fn with(shell: Shell) -> Self {
         Formatter(Arc::new(Shared {
             shell,
@@ -782,7 +777,8 @@ impl Formatter {
             }
             // Windows cannot set private Unix permissions through a WSL UNC path.
             if place.is_some() {
-                return Err(FormatError::Unavailable(t!("format-file-wsl-unavailable")));
+                let message = t!("format-file-wsl-unavailable");
+                return Err(FormatError::Unavailable(message.to_owned()));
             }
             Some(FormatFile::new(&plan.file, &input).map_err(|error| {
                 FormatError::Failed(t!("format-temp-file", error = error.to_string()))
