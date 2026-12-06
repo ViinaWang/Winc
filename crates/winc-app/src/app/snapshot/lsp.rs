@@ -194,6 +194,7 @@ fn server_app(name: &str, fail: bool) -> (App, PathBuf, ServerKey, PathBuf) {
         options: None,
         user_options: None,
         env: Vec::new(),
+        unversioned_diagnostics: false,
     };
     (app, dir, key, trace)
 }

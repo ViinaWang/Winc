@@ -810,6 +810,7 @@ fn spawn(key: &ServerKey, wake: u64, launch: &Launch) -> Result<Client, String> 
         uri,
         options: key.initialization_options(),
         settings: launch.settings.clone(),
+        unversioned_diagnostics: key.unversioned_diagnostics,
         watch: place.watches(),
     };
     Client::start(

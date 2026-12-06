@@ -59,7 +59,7 @@ impl Fake {
         std::thread::spawn(move || {
             let result = writer::run(
                 client_out,
-                &writer::initialize("file:///work", FOLDER, None, true),
+                &writer::initialize("file:///work", FOLDER, None, true, false),
                 &input,
                 &shared,
             );
@@ -195,7 +195,7 @@ fn reader_validates_the_whole_frame_and_keeps_first_rpc_fields() {
 #[test]
 fn initialize_declares_completion_documentation_and_highlights() {
     let options = r#"{"plugins":[{"name":"p","location":"/l"}]}"#;
-    let message = writer::initialize("file:///work", FOLDER, Some(options), true);
+    let message = writer::initialize("file:///work", FOLDER, Some(options), true, false);
     let init = params(&message).field("initializationOptions");
     assert_eq!(init.map(|value| value.0), Some(options));
     let text = params(&message)
@@ -977,4 +977,17 @@ fn crashing_server_reports_exit_status_and_stderr() {
     assert!(ready);
     assert!(stopped.flatten().is_some());
     assert_eq!(client.stderr(), "crash-detail");
+}
+
+#[test]
+fn diagnostic_versions_are_disabled_only_for_incompatible_servers() {
+    for (mode, expected) in [(false, "true"), (true, "false")] {
+        let message = writer::initialize("file:///work", FOLDER, None, true, mode);
+        let value = params(&message)
+            .field("capabilities")
+            .and_then(|caps| caps.field("textDocument"))
+            .and_then(|text| text.field("publishDiagnostics"))
+            .and_then(|diagnostics| diagnostics.field("versionSupport"));
+        assert_eq!(value.map(|value| value.0), Some(expected));
+    }
 }

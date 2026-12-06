@@ -68,6 +68,7 @@ pub(super) fn companion(shell: &Shell, root: &Path, vue: &Path) -> Result<Server
         options: Some(options),
         user_options: None,
         env: Vec::new(),
+        unversioned_diagnostics: false,
     })
 }
 

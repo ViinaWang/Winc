@@ -3,6 +3,7 @@
 //! 服务器进程由各窗口共用，见 `hub`。
 
 mod actions;
+mod cangjie;
 pub(crate) mod card;
 mod commands;
 mod completion;
@@ -56,6 +57,8 @@ pub struct ServerKey {
     pub(crate) user_options: Option<String>,
     /// 用户设置中的环境变量，按名字排列。
     pub(crate) env: Vec<(String, String)>,
+    /// 已知服务器不支持带版本号的诊断时为真。
+    pub(crate) unversioned_diagnostics: bool,
 }
 
 impl ServerKey {
@@ -271,8 +274,12 @@ impl App {
                             options: None,
                             user_options: None,
                             env: Vec::new(),
+                            unversioned_diagnostics: false,
                         }
                         .configured(&settings);
+                        if language == "cangjie" && cangjie::is_server(&key.program) {
+                            return cangjie::configure(&shell, key);
+                        }
                         let preset = vue::preset(language, command, &key.program);
                         Ok(match preset {
                             Some(server) if server.name == "typescript-language-server" => {

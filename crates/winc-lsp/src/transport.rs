@@ -125,6 +125,8 @@ pub struct Setup {
     /// 服务器查询的设置（`workspace/configuration`）的 JSON 原文，为对象；调用方保证其为合法的
     /// JSON。运行中可以改用 [`crate::Client::configure`] 更新。
     pub settings: Option<String>,
+    /// 不声明客户端支持带版本号的诊断。默认只对已知不兼容的服务器关闭。
+    pub unversioned_diagnostics: bool,
     /// 是否由客户端监视服务器登记的文件模式。服务器与文件不在同一台主机上时为假：客户端不声明
     /// 这项能力，由服务器自己监视。
     pub watch: bool,
@@ -139,6 +141,7 @@ impl Setup {
             uri,
             options,
             settings: None,
+            unversioned_diagnostics: false,
             watch: true,
         })
     }

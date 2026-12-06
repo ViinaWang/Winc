@@ -34,10 +34,13 @@ fn defaults_preserve_python_priority_and_share_language_servers() {
     );
     assert_eq!(language_id("python", Path::new("a.py")), "python");
     assert_eq!(names("latex"), ["texlab"]);
+    assert_eq!(names("cangjie"), ["LSPServer"]);
+    assert_eq!(language_id("cangjie", Path::new("main.cj")), "Cangjie");
+    assert_eq!(root_markers("cangjie"), ["cjpm.toml"]);
     assert!(names("text").is_empty());
 }
 
-/// 验证设置中写入的命令带有默认参数，且没有版本参数的只有两个 Pyright 系列与 Vue 的入口。
+/// 验证设置中写入的命令带有默认参数，以及没有可靠版本参数的服务器。
 #[test]
 fn servers_spell_their_commands_and_version_queries() {
     let find = |name| SERVERS.iter().find(|server| server.name == name).unwrap();
@@ -64,7 +67,8 @@ fn servers_spell_their_commands_and_version_queries() {
         [
             "basedpyright-langserver",
             "pyright-langserver",
-            "vue-language-server"
+            "vue-language-server",
+            "LSPServer"
         ]
     );
 }
@@ -495,4 +499,29 @@ fn server_uris_are_rewritten_to_the_sent_form() {
     }
     let sent = file_uri(&std::env::current_dir().unwrap().join("a b@中.rs")).unwrap();
     assert_eq!(canonical_uri(&sent), sent);
+}
+
+/// 嵌套的独立仓颉模块使用各自的清单。
+#[test]
+fn cangjie_uses_the_nearest_manifest() {
+    let dir = sample_tree(
+        "cangjie",
+        &[
+            "outer/cjpm.toml",
+            "outer/inner/cjpm.toml",
+            "outer/inner/src/main.cj",
+        ],
+    );
+    let root = dir.join("outer/inner");
+    assert_eq!(
+        root_for(
+            &root.join("src/main.cj"),
+            "cangjie",
+            Some(&dir.join("outer")),
+            &[],
+            RootFs::LOCAL,
+        ),
+        Some(root),
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }

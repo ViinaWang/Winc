@@ -46,10 +46,17 @@ pub(super) fn process(
         uri,
         options,
         settings: _,
+        unversioned_diagnostics,
         watch: watching,
     } = setup;
     let folder = folder(&root, &uri);
-    let initialize = initialize(&uri, &folder, options.as_deref(), watching);
+    let initialize = initialize(
+        &uri,
+        &folder,
+        options.as_deref(),
+        watching,
+        unversioned_diagnostics,
+    );
     if lock(&shared.state).stopping {
         return Ok(());
     }
@@ -691,7 +698,13 @@ fn folder(root: &Path, uri: &str) -> String {
 
 /// 构造初始化请求，声明客户端支持的位置编码、工作区请求和文档功能；`options` 是服务器的初始化
 /// 选项的 JSON 原文，`watch` 为是否由客户端监视文件。
-pub(super) fn initialize(uri: &str, folder: &str, options: Option<&str>, watch: bool) -> String {
+pub(super) fn initialize(
+    uri: &str,
+    folder: &str,
+    options: Option<&str>,
+    watch: bool,
+    unversioned_diagnostics: bool,
+) -> String {
     let mut out = format!(
         r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{{"processId":{},"rootUri":"#,
         std::process::id()
@@ -711,7 +724,15 @@ pub(super) fn initialize(uri: &str, folder: &str, options: Option<&str>, watch: 
         r#","relativePatternSupport":true},"#,
         r#""semanticTokens":{"refreshSupport":true},"inlayHint":{"refreshSupport":true}},"#,
         r#""window":{"workDoneProgress":true},"#,
-        r#""textDocument":{"publishDiagnostics":{"versionSupport":true,"tagSupport":{"valueSet":[1,2]}},"#,
+        r#""textDocument":{"publishDiagnostics":{"versionSupport":"#,
+    ));
+    out.push_str(if unversioned_diagnostics {
+        "false"
+    } else {
+        "true"
+    });
+    out.push_str(concat!(
+        r#","tagSupport":{"valueSet":[1,2]}},"#,
         r#""definition":{"linkSupport":true},"#,
         r#""documentSymbol":{"hierarchicalDocumentSymbolSupport":true},"#,
         r#""rename":{"prepareSupport":true},"documentHighlight":{},"#,

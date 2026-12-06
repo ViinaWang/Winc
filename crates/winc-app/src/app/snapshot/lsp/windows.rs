@@ -45,6 +45,7 @@ fn workspace(name: &str) -> Workspace {
         options: None,
         user_options: None,
         env: Vec::new(),
+        unversioned_diagnostics: false,
     };
     Workspace {
         dir,

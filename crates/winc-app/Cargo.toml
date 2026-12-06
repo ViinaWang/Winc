@@ -31,6 +31,7 @@ notify.workspace = true
 unicode-segmentation.workspace = true
 roxmltree.workspace = true
 tempfile = "3"
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 # SHA-256：核对下载的远端服务进程（remote/programs.rs）和 Windows 的更新包。签名库已经带着这个
 # 包，版本与它保持一致。
 sha2 = { version = "0.10", default-features = false }

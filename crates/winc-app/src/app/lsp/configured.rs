@@ -96,6 +96,7 @@ mod tests {
             options: own.map(str::to_owned),
             user_options: None,
             env: Vec::new(),
+            unversioned_diagnostics: false,
         }
     }
 
