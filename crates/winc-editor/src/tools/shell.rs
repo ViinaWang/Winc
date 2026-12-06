@@ -123,7 +123,8 @@ impl Shell {
         if self.0.cangjie_sdk.is_some() {
             self.resolve();
         }
-        self.cangjie_sdk_error().map_or(Ok(()), |error| Err(error.to_owned()))
+        self.cangjie_sdk_error()
+            .map_or(Ok(()), |error| Err(error.to_owned()))
     }
 
     /// 返回已完成的仓颉 SDK 环境检查的错误；不加载环境，也不等待。

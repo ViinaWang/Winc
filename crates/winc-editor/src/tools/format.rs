@@ -672,8 +672,8 @@ impl Formatter {
     fn plan_sdk(&self, plan: &Plan, place: &ToolPlace) -> Option<&Shell> {
         (place == &ToolPlace::Local
             && (is_cjfmt(&plan.tool()) || plan.guess_programs().any(is_cjfmt)))
-            .then_some(self.cangjie_shell())
-            .flatten()
+        .then_some(self.cangjie_shell())
+        .flatten()
     }
 
     /// 为看不出用哪个工具的项目确定第一个已安装的工具，其他计划原样返回，需在后台线程调用。
