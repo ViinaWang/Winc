@@ -1,0 +1,40 @@
+name: Verify Winc contribution test for cjfmt
+on:
+  push:
+    branches: [verify/cjfmt-contribution]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CANDIDATE: 0d6d5e9a27f8ec76f64b517d00c484e791db8d72
+  UPSTREAM_BASE: eb63fd540e250e9d8250deb74ec72d5346cc5152
+jobs:
+  contribution-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate source
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ -z "$(git status --porcelain)" ]]
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh fish fonts-dejavu-core fonts-noto-cjk libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
+      - name: Run the documented contribution test
+        id: candidate
+        run: cargo xtask test --all
+      - name: Diagnose against the exact upstream parent
+        if: failure() && steps.candidate.outcome == 'failure'
+        run: |
+          git checkout --detach "$UPSTREAM_BASE"
+          [[ "$(git rev-parse HEAD)" == "$UPSTREAM_BASE" ]]
+          cargo xtask test --all
